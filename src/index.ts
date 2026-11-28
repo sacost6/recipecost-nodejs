@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './load-env';
 import { app } from './app';
 import { AppDataSource } from './data-source';
 import { env } from './schemas/env.schema';

@@ -48,7 +48,7 @@ export const logout = async (req: Request, res: Response): Promise<void> => {
     });
   });
 
-  res.clearCookie('recipe.sid', {
+  res.clearCookie('__session', {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
     sameSite: 'lax',

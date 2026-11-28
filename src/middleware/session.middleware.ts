@@ -5,7 +5,7 @@ import { env } from '../schemas/env.schema';
 const PgSessionStore = connectPgSimple(session);
 
 export const sessionMiddleware = session({
-  name: 'recipe.sid',
+  name: '__session',
   secret: env.SESSION_SECRET,
   store: new PgSessionStore({
     conString: env.DATABASE_URL,

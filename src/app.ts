@@ -4,7 +4,7 @@ import pinoHttp from 'pino-http';
 import { RouteMap } from './routes';
 import { sessionMiddleware, logger, errorHandler } from './middleware/index';
 export const app = express();
-
+app.set('trust proxy', 1);
 app.use(pinoHttp({ logger }));
 app.use(express.json());
 app.use(sessionMiddleware);

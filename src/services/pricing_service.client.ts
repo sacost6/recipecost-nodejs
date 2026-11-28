@@ -87,7 +87,7 @@ const requestPricingService = async <T>(
   path: string,
   stage: string,
   parse: (value: unknown) => T,
-  init: Parameters<typeof globalThis.fetch>[1],
+  init: NonNullable<Parameters<typeof globalThis.fetch>[1]>,
   fetcher: typeof globalThis.fetch,
 ): Promise<T> => {
   const serviceUrl = process.env.PRICING_SERVICE_URL?.replace(/\/$/, '');
