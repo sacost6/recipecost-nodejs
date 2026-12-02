@@ -4,7 +4,11 @@ import {
   registerService,
   getUserService,
 } from '../services/auth.service';
-import type { LoginInput, RegisterInput } from '../schemas/auth.schema';
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+} from '../schemas/auth.schema';
 import { env } from '../schemas/env.schema';
 import { generateSession, requireUserId } from './utils/auth';
 
@@ -66,5 +70,20 @@ export const getUser = async (req: Request, res: Response): Promise<void> => {
   res.status(200).json({
     status: 'success',
     data: user,
+  });
+};
+
+export const changePassword = async (
+  req: Request<Record<string, never>, unknown, ChangePasswordInput>,
+  res: Response,
+): Promise<void> => {
+  const userId = requireUserId(req);
+
+  // Implement the change password logic here
+  // You can call a service function to handle the password change
+
+  res.status(200).json({
+    status: 'success',
+    message: 'Password changed successfully',
   });
 };

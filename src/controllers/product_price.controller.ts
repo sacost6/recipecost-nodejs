@@ -4,8 +4,23 @@ import type { IngredientProductParams } from '../schemas/ingredient_product.sche
 import { requireUserId } from './utils/auth';
 import {
   createProductPriceService,
+  getProductPricesService,
   getProductPricesByProductIdService,
 } from '../services/product_price.service';
+
+export const getProductPrices = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const userId = requireUserId(req);
+
+  const prices = await getProductPricesService(userId);
+
+  res.status(200).json({
+    status: 'success',
+    data: prices,
+  });
+};
 
 export const createProductPrice = async (
   req: Request<Record<string, never>, unknown, CreateProductPriceInput>,

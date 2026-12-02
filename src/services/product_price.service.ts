@@ -58,6 +58,7 @@ export const createProductPriceService = async (
     price: input.price,
     currencyCode: input.currencyCode,
     source: input.source ?? 'manual',
+    ...(input.recordedAt ? { recordedAt: new Date(input.recordedAt) } : {}),
   });
 
   return productPriceRepository.save(productPrice);

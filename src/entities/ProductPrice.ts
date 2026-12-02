@@ -4,7 +4,6 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
-  CreateDateColumn,
   Unique,
   Index,
   Check,
@@ -59,7 +58,7 @@ export class ProductPrice {
   })
   currencyCode!: string;
 
-  @CreateDateColumn({
+  @Column({
     name: 'recorded_at',
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',

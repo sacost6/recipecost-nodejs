@@ -11,6 +11,7 @@ const createProductPriceBodySchema = z.strictObject({
   price: nonnegativeDecimal12_2Schema,
   currencyCode: currencyCodeSchema,
   source: z.enum(['manual', 'kroger']).optional(),
+  recordedAt: z.string().datetime().optional(),
 });
 
 const updateProductPriceBodySchema = z.strictObject({

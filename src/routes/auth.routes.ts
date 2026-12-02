@@ -4,8 +4,13 @@ import {
   register,
   logout,
   getUser,
+  changePassword,
 } from '../controllers/auth.controller';
-import { loginSchema, registerSchema } from '../schemas/auth.schema';
+import {
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+} from '../schemas/auth.schema';
 import { validateRequest } from '../middleware/validateRequest.middleware';
 import { requireAuth } from '../middleware/requireAuth.middleware';
 import { createAuthLimiters } from '../middleware/authRateLimit.middleware';
@@ -26,3 +31,9 @@ authRoutes.post(
 authRoutes.post('/logout', logout);
 
 authRoutes.get('/me', requireAuth, getUser);
+
+authRoutes.get(
+  '/change-password',
+  validateRequest(changePasswordSchema),
+  changePassword,
+);
