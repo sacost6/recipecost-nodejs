@@ -12,6 +12,7 @@ const handlers = vi.hoisted(() => ({
   updateRecipe: vi.fn(),
   deleteRecipe: vi.fn(),
   getRecipePricing: vi.fn(),
+  getRecipesPricing: vi.fn(),
   getRecipeIngredients: vi.fn(),
   createRecipeIngredient: vi.fn(),
   updateRecipeIngredient: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../../controllers/recipe.controller', () => ({
   updateRecipe: handlers.updateRecipe,
   deleteRecipe: handlers.deleteRecipe,
   getRecipePricing: handlers.getRecipePricing,
+  getRecipesPricing: handlers.getRecipesPricing,
 }));
 vi.mock('../../controllers/recipe_ingredient.controller', () => ({
   getRecipeIngredients: handlers.getRecipeIngredients,
@@ -58,6 +60,12 @@ const lineInput = {
 };
 const operations = [
   { name: 'list recipes', method: 'get', path: '', handler: 'getRecipes' },
+  {
+    name: 'get all recipe pricing',
+    method: 'get',
+    path: `/pricing?storeLocationId=${storeLocationId}`,
+    handler: 'getRecipesPricing',
+  },
   {
     name: 'get recipe pricing',
     method: 'get',

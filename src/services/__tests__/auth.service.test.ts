@@ -32,7 +32,11 @@ const credentials = {
   email: 'alice@example.com',
   password: '  An Exact Test Password  ',
 };
-const publicUser = { userId: '9007199254740993', email: credentials.email };
+const publicUser = {
+  userId: '9007199254740993',
+  email: credentials.email,
+  defaultStoreLocationId: null,
+};
 let passwordHash: string;
 
 beforeAll(async () => {

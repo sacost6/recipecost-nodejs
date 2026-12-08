@@ -22,7 +22,7 @@ const updateStoreLocationBodySchema = z
   .strictObject(storeLocationFields)
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: 'At least one field is required to upgrade a store location.',
+    message: 'At least one field is required to update a store location.',
   });
 
 export const createStoreLocationSchema = z.object({

@@ -11,6 +11,7 @@ import {
   getStoreLocationById,
   createStoreLocation,
   updateStoreLocation,
+  deleteStoreLocation,
 } from '../controllers/store_location.controller';
 import { getKrogerLocations } from '../controllers/kroger_location.controller';
 import { krogerLocationSearchSchema } from '../schemas/kroger_location.schema';
@@ -45,4 +46,11 @@ storeLocationRoutes.patch(
   requireAuth,
   validateRequest(updateStoreLocationSchema),
   updateStoreLocation,
+);
+
+storeLocationRoutes.delete(
+  '/:storeLocationId',
+  requireAuth,
+  validateRequest(storeLocationParamsSchema),
+  deleteStoreLocation,
 );

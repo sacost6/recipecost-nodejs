@@ -140,10 +140,24 @@ export const getRecipePricingService = async (
       ingredientName: details.ingredientName,
       quantity: details.quantity,
       unit: details.unit,
-      productId: result?.productId ?? null,
+      productId:
+        result?.productId ??
+        (result?.issue === 'missing_price'
+          ? (requestLines.find(
+              (requestLine) =>
+                requestLine.recipeIngredientId ===
+                recipeLine.recipeIngredientId,
+            )?.candidates[0]?.productId ?? null)
+          : null),
       productName: result?.productId
         ? (details.productNames.get(result.productId) ?? null)
-        : null,
+        : result?.issue === 'missing_price'
+          ? (requestLines.find(
+              (requestLine) =>
+                requestLine.recipeIngredientId ===
+                recipeLine.recipeIngredientId,
+            )?.candidates[0]?.productName ?? null)
+          : null,
       source: result?.source ?? null,
       priceRecordedAt: result?.priceRecordedAt
         ? new Date(result.priceRecordedAt)
@@ -164,4 +178,36 @@ export const getRecipePricingService = async (
     currencyCode: calculated.currencyCode,
     isComplete: calculated.isComplete,
   };
+};
+
+export const getRecipesPricingService = async (
+  userId: string,
+  storeLocationId: string,
+) => {
+  await getStoreLocationByIdService(storeLocationId);
+  const recipes = await recipeRepository.find({
+    where: { userId },
+    order: { name: 'ASC', recipeId: 'ASC' },
+  });
+  const pricing = await Promise.all(
+    recipes.map((recipe) =>
+      getRecipePricingService(userId, recipe.recipeId, storeLocationId),
+    ),
+  );
+  const recipeNameById = new Map(
+    recipes.map((recipe) => [recipe.recipeId, recipe.name]),
+  );
+  return pricing.map((item) => ({
+    recipeId: item.recipeId,
+    recipeName: recipeNameById.get(item.recipeId) ?? '',
+    storeLocationId: item.storeLocationId,
+    servings: item.servings,
+    knownSubtotal: item.knownSubtotal,
+    totalCost: item.totalCost,
+    costPerServing: item.costPerServing,
+    currencyCode: item.currencyCode,
+    isComplete: item.isComplete,
+    missingLineCount: item.lines.filter((line) => line.cost === null).length,
+    lineCount: item.lines.length,
+  }));
 };

@@ -18,6 +18,7 @@ export const registerService = async (input: RegisterInput) => {
   return {
     userId: savedUser.userId,
     email: savedUser.email,
+    defaultStoreLocationId: savedUser.defaultStoreLocationId ?? null,
   };
 };
 
@@ -44,6 +45,7 @@ export const loginService = async (input: LoginInput) => {
   return {
     userId: user.userId,
     email: user.email,
+    defaultStoreLocationId: user.defaultStoreLocationId ?? null,
   };
 };
 
@@ -59,6 +61,29 @@ export const getUserService = async (userId: string) => {
   return {
     userId: user.userId,
     email: user.email,
+    defaultStoreLocationId: user.defaultStoreLocationId ?? null,
+  };
+};
+
+export const updateDefaultStoreService = async (
+  userId: string,
+  storeLocationId: string | null,
+) => {
+  if (storeLocationId !== null) {
+    const { storeLocationRepository } =
+      await import('../repositories/store_location.repo');
+    const store = await storeLocationRepository.findOneBy({ storeLocationId });
+    if (!store) throw new HttpError(404, 'Store location does not exist.');
+  }
+
+  const user = await userRepository.findOneBy({ userId });
+  if (!user) throw new HttpError(404, 'User not found.');
+  user.defaultStoreLocationId = storeLocationId;
+  const saved = await userRepository.save(user);
+  return {
+    userId: saved.userId,
+    email: saved.email,
+    defaultStoreLocationId: saved.defaultStoreLocationId ?? null,
   };
 };
 

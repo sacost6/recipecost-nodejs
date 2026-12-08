@@ -4,6 +4,7 @@ import {
   getStoreLocationByIdService,
   createStoreLocationService,
   updateStoreLocationService,
+  deleteStoreLocationService,
 } from '../services/store_location.service';
 import {
   StoreLocationParamsSchema,
@@ -55,4 +56,12 @@ export const updateStoreLocation = async (
     req.body,
   );
   res.status(200).json({ status: 'success', data: location });
+};
+
+export const deleteStoreLocation = async (
+  req: Request<StoreLocationParamsSchema>,
+  res: Response,
+) => {
+  await deleteStoreLocationService(req.params.storeLocationId);
+  res.status(204).send();
 };

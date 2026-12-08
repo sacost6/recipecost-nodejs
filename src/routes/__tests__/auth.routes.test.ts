@@ -146,7 +146,11 @@ describe('authentication HTTP flow', () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       status: 'success',
-      data: { userId: aliceId, email: credentials.email },
+      data: {
+        userId: aliceId,
+        email: credentials.email,
+        defaultStoreLocationId: null,
+      },
     });
     const saved = users.get(aliceId)!;
     expect(saved.passwordHash).not.toBe(password);
@@ -176,7 +180,11 @@ describe('authentication HTTP flow', () => {
     expect(login.status).toBe(200);
     expect(login.body).toEqual({
       status: 'success',
-      data: { userId: aliceId, email: credentials.email },
+      data: {
+        userId: aliceId,
+        email: credentials.email,
+        defaultStoreLocationId: null,
+      },
     });
     await browser.get('/api/auth/me').expect(200);
     expect(
@@ -207,6 +215,7 @@ describe('authentication HTTP flow', () => {
       expect(me.body.data).toEqual({
         userId: path === '/register' ? '9007199254740994' : aliceId,
         email: nextCredentials.email,
+        defaultStoreLocationId: null,
       });
     },
   );

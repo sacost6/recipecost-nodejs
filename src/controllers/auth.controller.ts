@@ -4,6 +4,7 @@ import {
   registerService,
   getUserService,
   changePasswordService,
+  updateDefaultStoreService,
 } from '../services/auth.service';
 import type {
   ChangePasswordInput,
@@ -11,6 +12,7 @@ import type {
   RegisterInput,
 } from '../schemas/auth.schema';
 import { env } from '../schemas/env.schema';
+import type { DefaultStoreInput } from '../schemas/auth.schema';
 import { generateSession, requireUserId } from './utils/auth';
 
 export const login = async (
@@ -87,4 +89,15 @@ export const changePassword = async (
     data: null,
     message: 'Password changed successfully',
   });
+};
+
+export const updateDefaultStore = async (
+  req: Request<Record<string, never>, unknown, DefaultStoreInput>,
+  res: Response,
+): Promise<void> => {
+  const user = await updateDefaultStoreService(
+    requireUserId(req),
+    req.body.storeLocationId,
+  );
+  res.status(200).json({ status: 'success', data: user });
 };

@@ -7,10 +7,14 @@ import {
   getRecipesService,
   updateRecipeService,
 } from '../services/recipe.service';
-import { getRecipePricingService } from '../services/recipe_pricing.service';
+import {
+  getRecipePricingService,
+  getRecipesPricingService,
+} from '../services/recipe_pricing.service';
 import type {
   RecipePricingParams,
   RecipePricingQuery,
+  RecipesPricingQuery,
 } from '../schemas/recipe_pricing.schema';
 
 import type {
@@ -74,6 +78,17 @@ export const getRecipePricing = async (
   const pricing = await getRecipePricingService(
     requireUserId(req),
     req.params.recipeId,
+    req.query.storeLocationId,
+  );
+  res.status(200).json({ status: 'success', data: pricing });
+};
+
+export const getRecipesPricing = async (
+  req: Request<Record<string, never>, unknown, unknown, RecipesPricingQuery>,
+  res: Response,
+) => {
+  const pricing = await getRecipesPricingService(
+    requireUserId(req),
     req.query.storeLocationId,
   );
   res.status(200).json({ status: 'success', data: pricing });

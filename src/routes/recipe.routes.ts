@@ -8,6 +8,7 @@ import {
   getRecipes,
   updateRecipe,
   getRecipePricing,
+  getRecipesPricing,
 } from '../controllers/recipe.controller';
 import {
   createRecipeIngredient,
@@ -25,13 +26,21 @@ import {
   deleteRecipeIngredientSchema,
   updateRecipeIngredientSchema,
 } from '../schemas/recipe_ingredient.schema';
-import { recipePricingSchema } from '../schemas/recipe_pricing.schema';
+import {
+  recipePricingSchema,
+  recipesPricingSchema,
+} from '../schemas/recipe_pricing.schema';
 
 export const recipeRoutes = Router();
 
 recipeRoutes.use(requireAuth);
 
 recipeRoutes.get('/', getRecipes);
+recipeRoutes.get(
+  '/pricing',
+  validateRequest(recipesPricingSchema),
+  getRecipesPricing,
+);
 recipeRoutes.get(
   '/:recipeId/pricing',
   validateRequest(recipePricingSchema),

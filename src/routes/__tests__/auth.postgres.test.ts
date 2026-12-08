@@ -190,7 +190,11 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       expect(
         await argon2.verify(stored.passwordHash, credentials.password.trim()),
       ).toBe(false);
-      expect(response.body.data).toEqual({ userId, email: credentials.email });
+      expect(response.body.data).toEqual({
+        userId,
+        email: credentials.email,
+        defaultStoreLocationId: null,
+      });
 
       const rows: Array<{ sess: SessionData }> = await state.source!.query(
         `SELECT sess FROM "${state.schema}"."session"`,

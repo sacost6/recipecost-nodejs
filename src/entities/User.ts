@@ -2,10 +2,13 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
+  ManyToOne,
+  JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
   Unique,
 } from 'typeorm';
+import { StoreLocation } from './StoreLocation';
 
 @Entity('users')
 @Unique('uq_users_email', ['email'])
@@ -18,6 +21,13 @@ export class User {
 
   @Column({ type: 'varchar', length: 254 })
   email!: string;
+
+  @Column({ name: 'default_store_location_id', type: 'bigint', nullable: true })
+  defaultStoreLocationId!: string | null;
+
+  @ManyToOne(() => StoreLocation, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'default_store_location_id' })
+  defaultStoreLocation!: StoreLocation | null;
 
   @Column({
     name: 'password_hash',
