@@ -32,8 +32,9 @@ authRoutes.post('/logout', logout);
 
 authRoutes.get('/me', requireAuth, getUser);
 
-authRoutes.get(
+authRoutes.post(
   '/change-password',
+  requireAuth,
   validateRequest(changePasswordSchema),
   changePassword,
 );

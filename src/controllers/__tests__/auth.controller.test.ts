@@ -8,6 +8,7 @@ const services = vi.hoisted(() => ({
   loginService: vi.fn(),
   registerService: vi.fn(),
   getUserService: vi.fn(),
+  changePasswordService: vi.fn(),
 }));
 const environment = vi.hoisted(() => ({ NODE_ENV: 'test' }));
 

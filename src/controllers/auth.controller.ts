@@ -3,6 +3,7 @@ import {
   loginService,
   registerService,
   getUserService,
+  changePasswordService,
 } from '../services/auth.service';
 import type {
   ChangePasswordInput,
@@ -79,11 +80,11 @@ export const changePassword = async (
 ): Promise<void> => {
   const userId = requireUserId(req);
 
-  // Implement the change password logic here
-  // You can call a service function to handle the password change
+  await changePasswordService(userId, req.body);
 
   res.status(200).json({
     status: 'success',
+    data: null,
     message: 'Password changed successfully',
   });
 };
