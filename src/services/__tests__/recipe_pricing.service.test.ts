@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../middleware/errorHandling/error';
 import { getRecipePricingService } from '../recipe_pricing.service';
@@ -109,7 +110,7 @@ beforeEach(() => {
   ]);
   productPriceRepository.find.mockImplementation(({ where }) =>
     Promise.resolve(
-      where.productId === firstProduct.productId
+      where[0].productId === firstProduct.productId
         ? [firstPrice]
         : [
             {
@@ -125,7 +126,7 @@ beforeEach(() => {
   conversionRepository.find.mockResolvedValue([]);
   densityRepository.findOneBy.mockResolvedValue(null);
   pricingClient.calculateRecipeCost.mockResolvedValue(calculation);
-  storeLookup.mockResolvedValue({ storeLocationId });
+  storeLookup.mockResolvedValue({ storeLocationId, retailerId: '4001' });
 });
 
 describe('recipe pricing', () => {
@@ -166,7 +167,14 @@ describe('recipe pricing', () => {
       relations: { packageUnit: true },
     });
     expect(productPriceRepository.find).toHaveBeenCalledWith({
-      where: { productId: firstProduct.productId, storeLocationId },
+      where: [
+        { productId: firstProduct.productId, storeLocationId },
+        {
+          productId: firstProduct.productId,
+          retailerId: '4001',
+          storeLocationId: IsNull(),
+        },
+      ],
       order: { recordedAt: 'DESC', priceId: 'DESC' },
       take: 1,
     });

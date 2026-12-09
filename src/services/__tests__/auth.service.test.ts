@@ -1,7 +1,12 @@
 import * as argon2 from 'argon2';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../middleware/errorHandling/error';
-import { getUserService, loginService, registerService } from '../auth.service';
+import {
+  getUserService,
+  loginService,
+  registerService,
+  updateProfileService,
+} from '../auth.service';
 
 const repository = vi.hoisted(() => ({
   create: vi.fn(),
@@ -32,9 +37,12 @@ const credentials = {
   email: 'alice@example.com',
   password: '  An Exact Test Password  ',
 };
+const profile = { firstName: 'Alice', lastName: 'Smith', username: 'alice_s' };
+const registration = { ...profile, ...credentials };
 const publicUser = {
   userId: '9007199254740993',
   email: credentials.email,
+  ...profile,
   defaultStoreLocationId: null,
 };
 let passwordHash: string;
@@ -65,15 +73,21 @@ describe('registerService', () => {
       ...input,
     }));
 
-    const result = await registerService(credentials);
+    const result = await registerService(registration);
     const stored = repository.save.mock.calls[0][0] as {
       email: string;
       passwordHash: string;
     };
 
     expect(repository.save).toHaveBeenCalledTimes(1);
-    expect(Object.keys(stored).sort()).toEqual(['email', 'passwordHash']);
-    expect(stored.email).toBe(credentials.email);
+    expect(Object.keys(stored).sort()).toEqual([
+      'email',
+      'firstName',
+      'lastName',
+      'passwordHash',
+      'username',
+    ]);
+    expect(stored).toMatchObject({ email: credentials.email, ...profile });
     expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
     expect(stored.passwordHash).not.toBe(credentials.password);
     expect(await argon2.verify(stored.passwordHash, credentials.password)).toBe(
@@ -92,21 +106,21 @@ describe('registerService', () => {
     });
     repository.save.mockRejectedValue(duplicateEmail);
 
-    await expect(registerService(credentials)).rejects.toBe(duplicateEmail);
+    await expect(registerService(registration)).rejects.toBe(duplicateEmail);
   });
 
   it('propagates other storage failures without returning success', async () => {
     const unavailable = new Error('database unavailable');
     repository.save.mockRejectedValue(unavailable);
 
-    await expect(registerService(credentials)).rejects.toBe(unavailable);
+    await expect(registerService(registration)).rejects.toBe(unavailable);
   });
 
   it('does not create or save a user if hashing fails', async () => {
     const hashingError = new Error('hashing failed');
     vi.mocked(argon2.hash).mockRejectedValueOnce(hashingError);
 
-    await expect(registerService(credentials)).rejects.toBe(hashingError);
+    await expect(registerService(registration)).rejects.toBe(hashingError);
     expect(repository.create).not.toHaveBeenCalled();
     expect(repository.save).not.toHaveBeenCalled();
   });
@@ -197,5 +211,52 @@ describe('getUserService', () => {
     repository.findOneBy.mockRejectedValue(unavailable);
 
     await expect(getUserService(publicUser.userId)).rejects.toBe(unavailable);
+  });
+});
+
+describe('updateProfileService', () => {
+  const update = { firstName: 'Alicia', lastName: 'Jones', username: 'ajones' };
+
+  it('updates only the profile fields of the session user and returns public fields', async () => {
+    const existing = savedUser();
+    repository.findOneBy.mockResolvedValue(existing);
+    repository.save.mockImplementation(async (input) => input);
+
+    await expect(
+      updateProfileService(publicUser.userId, update),
+    ).resolves.toEqual({ ...publicUser, ...update });
+
+    expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
+      userId: publicUser.userId,
+    });
+    const stored = repository.save.mock.calls[0][0];
+    expect(stored).toMatchObject({
+      ...update,
+      userId: publicUser.userId,
+      email: credentials.email,
+      passwordHash,
+    });
+  });
+
+  it('rejects when the session user no longer exists without saving', async () => {
+    repository.findOneBy.mockResolvedValue(null);
+
+    await expect(
+      updateProfileService(publicUser.userId, update),
+    ).rejects.toEqual(new HttpError(404, 'User not found.'));
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('propagates a unique-username violation so the HTTP error handler can map it', async () => {
+    const duplicateUsername = Object.assign(new Error('duplicate username'), {
+      code: '23505',
+      constraint: 'uq_users_username',
+    });
+    repository.findOneBy.mockResolvedValue(savedUser());
+    repository.save.mockRejectedValue(duplicateUsername);
+
+    await expect(updateProfileService(publicUser.userId, update)).rejects.toBe(
+      duplicateUsername,
+    );
   });
 });

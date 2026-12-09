@@ -13,9 +13,11 @@ import {
 
 import { Retailer } from './Retailer';
 import { ProductPrice } from './ProductPrice';
+import { User } from './User';
 
 @Entity('store_locations')
-@Unique('uq_store_location_number', ['retailerId', 'storeNumber'])
+@Unique('uq_store_location_number', ['userId', 'retailerId', 'storeNumber'])
+@Index('idx_store_locations_user_id', ['userId'])
 @Index('idx_store_locations_retailer_id', ['retailerId'])
 @Index('idx_store_locations_postal_code', ['postalCode'])
 export class StoreLocation {
@@ -24,6 +26,12 @@ export class StoreLocation {
     type: 'bigint',
   })
   storeLocationId!: string;
+
+  @Column({
+    name: 'user_id',
+    type: 'bigint',
+  })
+  userId!: string;
 
   @Column({
     name: 'retailer_id',
@@ -100,6 +108,15 @@ export class StoreLocation {
     name: 'retailer_id',
   })
   retailer!: Retailer;
+
+  @ManyToOne(() => User, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({
+    name: 'user_id',
+  })
+  user!: User;
 
   @OneToMany(() => ProductPrice, (price) => price.storeLocation)
   prices!: ProductPrice[];

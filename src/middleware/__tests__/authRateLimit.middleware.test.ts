@@ -14,6 +14,9 @@ vi.mock('../../controllers/auth.controller', () => ({
   register: auth.register,
   logout: (_req: Request, res: Response) => res.sendStatus(204),
   getUser: (_req: Request, res: Response) => res.sendStatus(200),
+  changePassword: (_req: Request, res: Response) => res.sendStatus(204),
+  updateDefaultStore: (_req: Request, res: Response) => res.sendStatus(200),
+  updateProfile: (_req: Request, res: Response) => res.sendStatus(200),
 }));
 vi.mock('../logging.middleware', async () => {
   const { default: pino } = await import('pino');
@@ -24,9 +27,16 @@ const credentials = {
   email: 'alice@example.com',
   password: 'rate-limiter-test-password',
 };
+const registration = {
+  ...credentials,
+  firstName: 'Alice',
+  lastName: 'Smith',
+  username: 'alice_s',
+};
 const policies = [
   {
     endpoint: 'login',
+    body: credentials,
     limit: 10,
     windowMs: 15 * 60 * 1000,
     status: 200,
@@ -34,6 +44,7 @@ const policies = [
   },
   {
     endpoint: 'register',
+    body: registration,
     limit: 5,
     windowMs: 60 * 60 * 1000,
     status: 201,
@@ -118,13 +129,13 @@ describe('authentication rate limits through the real router', () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       await request(app)
         .post('/api/auth/register')
-        .send(credentials)
+        .send(registration)
         .expect(201);
     }
 
     const blocked = await request(app)
       .post('/api/auth/register')
-      .send(credentials);
+      .send(registration);
     expect(blocked.status).toBe(429);
     expect(blocked.body).toEqual({
       status: 'error',
@@ -144,23 +155,23 @@ describe('authentication rate limits through the real router', () => {
       for (let attempt = 0; attempt < policy.limit; attempt++) {
         await request(app)
           .post(`/api/auth/${policy.endpoint}`)
-          .send(credentials)
+          .send(policy.body)
           .expect(policy.status);
       }
       await request(app)
         .post(`/api/auth/${policy.endpoint}`)
-        .send(credentials)
+        .send(policy.body)
         .expect(429);
 
       for (let attempt = 0; attempt < other.limit; attempt++) {
         await request(app)
           .post(`/api/auth/${other.endpoint}`)
-          .send(credentials)
+          .send(other.body)
           .expect(other.status);
       }
       await request(app)
         .post(`/api/auth/${other.endpoint}`)
-        .send(credentials)
+        .send(other.body)
         .expect(429);
       expect(auth.loginService).toHaveBeenCalledTimes(10);
       expect(auth.registerService).toHaveBeenCalledTimes(5);
@@ -172,20 +183,20 @@ describe('authentication rate limits through the real router', () => {
     async (policy) => {
       const path = `/api/auth/${policy.endpoint}`;
       for (let attempt = 0; attempt < policy.limit; attempt++) {
-        await request(app).post(path).send(credentials).expect(policy.status);
+        await request(app).post(path).send(policy.body).expect(policy.status);
       }
-      await request(app).post(path).send(credentials).expect(429);
+      await request(app).post(path).send(policy.body).expect(429);
 
       vi.advanceTimersByTime(policy.windowMs - 1);
-      const stillBlocked = await request(app).post(path).send(credentials);
+      const stillBlocked = await request(app).post(path).send(policy.body);
       expect(stillBlocked.status).toBe(429);
       expect(stillBlocked.headers['retry-after']).toBe('1');
 
       vi.advanceTimersByTime(1);
       for (let attempt = 0; attempt < policy.limit; attempt++) {
-        await request(app).post(path).send(credentials).expect(policy.status);
+        await request(app).post(path).send(policy.body).expect(policy.status);
       }
-      await request(app).post(path).send(credentials).expect(429);
+      await request(app).post(path).send(policy.body).expect(429);
       expect(auth[policy.endpoint]).toHaveBeenCalledTimes(policy.limit * 2);
       const service =
         policy.endpoint === 'login' ? auth.loginService : auth.registerService;
@@ -200,7 +211,7 @@ describe('authentication rate limits through the real router', () => {
       for (let attempt = 0; attempt < policy.limit; attempt++) {
         await request(app).post(path).send({}).expect(400);
       }
-      await request(app).post(path).send(credentials).expect(429);
+      await request(app).post(path).send(policy.body).expect(429);
       expect(auth.login).not.toHaveBeenCalled();
       expect(auth.register).not.toHaveBeenCalled();
       expect(auth.loginService).not.toHaveBeenCalled();

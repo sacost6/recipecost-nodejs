@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../middleware/errorHandling/error';
-import type { LoginInput } from '../../schemas/auth.schema';
+import type { RegisterInput } from '../../schemas/auth.schema';
 import { getUser, login, logout, register } from '../auth.controller';
 
 const services = vi.hoisted(() => ({
@@ -16,12 +16,20 @@ vi.mock('../../services/auth.service', () => services);
 vi.mock('../../schemas/env.schema', () => ({ env: environment }));
 
 type SessionCallback = (error?: Error) => void;
-type AuthRequest = Request<Record<string, never>, unknown, LoginInput>;
+type LoginBody = typeof credentials;
+// Register's body is a superset of login's, so one request type serves both.
+type AuthRequest = Request<Record<string, never>, unknown, RegisterInput>;
 
 const publicUser = { userId: '9007199254740993', email: 'alice@example.com' };
 const credentials = {
   email: publicUser.email,
   password: 'A sufficiently long password',
+};
+const registration = {
+  ...credentials,
+  firstName: 'Alice',
+  lastName: 'Smith',
+  username: 'alice_s',
 };
 
 const response = () => {
@@ -41,11 +49,11 @@ const session = (userId?: string) => ({
   destroy: vi.fn<(callback: SessionCallback) => void>(),
 });
 
-const authRequest = () => {
+const authRequest = (body: LoginBody | RegisterInput = credentials) => {
   const previousSession = session('previous-user');
   const freshSession = session();
   const req = {
-    body: credentials,
+    body,
     session: previousSession,
   } as unknown as AuthRequest;
 
@@ -63,14 +71,16 @@ describe.each([
     controller: login,
     service: services.loginService,
     status: 200,
+    body: credentials,
   },
   {
     name: 'register',
     controller: register,
     service: services.registerService,
     status: 201,
+    body: registration,
   },
-])('$name controller', ({ controller, service, status }) => {
+])('$name controller', ({ controller, service, status, body }) => {
   it('waits for authentication, replaces the session, then saves the trusted identity before responding', async () => {
     let resolveUser!: (user: typeof publicUser) => void;
     service.mockReturnValue(
@@ -78,12 +88,12 @@ describe.each([
         resolveUser = resolve;
       }),
     );
-    const { req, previousSession, freshSession } = authRequest();
+    const { req, previousSession, freshSession } = authRequest(body);
     const { res, expressResponse } = response();
 
     const pending = controller(req, expressResponse);
 
-    expect(service).toHaveBeenCalledExactlyOnceWith(credentials);
+    expect(service).toHaveBeenCalledExactlyOnceWith(body);
     expect(previousSession.regenerate).not.toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();
 
@@ -124,7 +134,7 @@ describe.each([
   it('propagates service errors without changing the existing session or sending success', async () => {
     const failure = new HttpError(401, 'Authentication failed.');
     service.mockRejectedValue(failure);
-    const { req, previousSession } = authRequest();
+    const { req, previousSession } = authRequest(body);
     const { res, expressResponse } = response();
 
     await expect(controller(req, expressResponse)).rejects.toBe(failure);
@@ -139,7 +149,7 @@ describe.each([
   it('propagates regeneration errors without assigning the new identity or saving', async () => {
     const failure = new Error('session regeneration failed');
     service.mockResolvedValue(publicUser);
-    const { req, previousSession } = authRequest();
+    const { req, previousSession } = authRequest(body);
     const { res, expressResponse } = response();
     previousSession.regenerate.mockImplementation((callback) => {
       callback(failure);
@@ -156,7 +166,7 @@ describe.each([
   it('propagates persistence errors without reporting an authenticated session', async () => {
     const failure = new Error('session save failed');
     service.mockResolvedValue(publicUser);
-    const { req, previousSession, freshSession } = authRequest();
+    const { req, previousSession, freshSession } = authRequest(body);
     const { res, expressResponse } = response();
     previousSession.regenerate.mockImplementation((callback) => {
       req.session = freshSession as unknown as Request['session'];

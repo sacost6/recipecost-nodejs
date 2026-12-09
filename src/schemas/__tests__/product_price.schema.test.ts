@@ -93,6 +93,31 @@ describe('createProductPriceSchema', () => {
     },
   );
 
+  it('accepts a retailer without a store location', () => {
+    const retailerOnly = {
+      productId: body.productId,
+      retailerId: '42',
+      price: body.price,
+      currencyCode: body.currencyCode,
+    };
+    expect(createProductPriceSchema.parse({ body: retailerOnly }).body).toEqual(
+      retailerOnly,
+    );
+    expect(
+      createProductPriceSchema.safeParse({
+        body: { ...retailerOnly, storeLocationId: null },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('requires a retailer when no store location is given', () => {
+    const result = createProductPriceSchema.safeParse({
+      body: { ...body, storeLocationId: undefined },
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['body', 'retailerId']);
+  });
+
   it.each(['userId', 'priceId', 'recordedAt', 'product'])(
     'rejects client-supplied %s',
     (field) => {

@@ -11,6 +11,7 @@ import {
 
 import { IngredientProduct } from './IngredientProduct';
 import { StoreLocation } from './StoreLocation';
+import { Retailer } from './Retailer';
 
 @Entity('product_prices')
 @Unique('uq_product_price_observation', [
@@ -21,6 +22,12 @@ import { StoreLocation } from './StoreLocation';
 @Check('chk_product_price_nonnegative', `"price" >= 0`)
 @Index('idx_product_prices_product_id', ['productId'])
 @Index('idx_product_prices_store_location_id', ['storeLocationId'])
+@Index('idx_product_prices_retailer_id', ['retailerId'])
+@Index(
+  'uq_product_price_retailer_observation',
+  ['productId', 'retailerId', 'recordedAt'],
+  { unique: true, where: '"store_location_id" IS NULL' },
+)
 export class ProductPrice {
   @PrimaryGeneratedColumn('identity', {
     name: 'price_id',
@@ -35,10 +42,17 @@ export class ProductPrice {
   productId!: string;
 
   @Column({
-    name: 'store_location_id',
+    name: 'retailer_id',
     type: 'bigint',
   })
-  storeLocationId!: string;
+  retailerId!: string;
+
+  @Column({
+    name: 'store_location_id',
+    type: 'bigint',
+    nullable: true,
+  })
+  storeLocationId!: string | null;
 
   @Column({
     type: 'numeric',
@@ -74,12 +88,21 @@ export class ProductPrice {
   })
   product!: IngredientProduct;
 
-  @ManyToOne(() => StoreLocation, (location) => location.prices, {
+  @ManyToOne(() => Retailer, {
     nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'retailer_id',
+  })
+  retailer!: Retailer;
+
+  @ManyToOne(() => StoreLocation, (location) => location.prices, {
+    nullable: true,
     onDelete: 'CASCADE',
   })
   @JoinColumn({
     name: 'store_location_id',
   })
-  storeLocation!: StoreLocation;
+  storeLocation!: StoreLocation | null;
 }

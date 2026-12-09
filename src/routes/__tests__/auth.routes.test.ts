@@ -73,11 +73,21 @@ vi.mock('connect-pg-simple', async () => {
 type StoredUser = {
   userId: string;
   email: string;
+  firstName: string;
+  lastName: string;
+  username: string;
   passwordHash: string;
 };
 const users = new Map<string, StoredUser>();
 const password = '  correct horse battery staple  ';
 const credentials = { email: 'alice@example.com', password };
+const profile = { firstName: 'Alice', lastName: 'Smith', username: 'alice_s' };
+const registration = { ...profile, ...credentials };
+const bobRegistration = {
+  ...registration,
+  email: 'bob@example.com',
+  username: 'bob',
+};
 const aliceId = '9007199254740993';
 
 const cookieFrom = (response: Response): string => {
@@ -101,9 +111,11 @@ beforeEach(async () => {
   });
   repository.create.mockImplementation((values) => ({ ...values }));
   repository.save.mockImplementation(async (values) => {
+    // Inserts get the next ID; saving a loaded entity updates it in place.
     const user = {
       ...values,
-      userId: (BigInt(aliceId) + BigInt(users.size)).toString(),
+      userId:
+        values.userId ?? (BigInt(aliceId) + BigInt(users.size)).toString(),
     } as StoredUser;
     users.set(user.userId, user);
     return user;
@@ -139,6 +151,8 @@ describe('authentication HTTP flow', () => {
   it('registers, normalizes email, hashes the exact password and signs in', async () => {
     const browser = request.agent(app);
     const response = await browser.post('/api/auth/register').send({
+      ...profile,
+      username: '  Alice_S ',
       email: '  ALICE@Example.com  ',
       password,
     });
@@ -149,6 +163,7 @@ describe('authentication HTTP flow', () => {
       data: {
         userId: aliceId,
         email: credentials.email,
+        ...profile,
         defaultStoreLocationId: null,
       },
     });
@@ -172,7 +187,7 @@ describe('authentication HTTP flow', () => {
 
   it('logs in again with the stored hash after logout', async () => {
     const browser = request.agent(app);
-    await browser.post('/api/auth/register').send(credentials).expect(201);
+    await browser.post('/api/auth/register').send(registration).expect(201);
     await browser.post('/api/auth/logout').expect(204);
     await browser.get('/api/auth/me').expect(401);
 
@@ -183,6 +198,7 @@ describe('authentication HTTP flow', () => {
       data: {
         userId: aliceId,
         email: credentials.email,
+        ...profile,
         defaultStoreLocationId: null,
       },
     });
@@ -196,12 +212,11 @@ describe('authentication HTTP flow', () => {
     'rotates an existing session on %s',
     async (path) => {
       const browser = request.agent(app);
-      const first = await browser.post('/api/auth/register').send(credentials);
+      const first = await browser.post('/api/auth/register').send(registration);
       const oldCookie = cookieFrom(first);
       const nextCredentials =
-        path === '/register'
-          ? { ...credentials, email: 'bob@example.com' }
-          : credentials;
+        path === '/register' ? bobRegistration : credentials;
+      const expectedProfile = path === '/register' ? bobRegistration : profile;
       const response = await browser
         .post(`/api/auth${path}`)
         .send(nextCredentials);
@@ -215,6 +230,9 @@ describe('authentication HTTP flow', () => {
       expect(me.body.data).toEqual({
         userId: path === '/register' ? '9007199254740994' : aliceId,
         email: nextCredentials.email,
+        firstName: expectedProfile.firstName,
+        lastName: expectedProfile.lastName,
+        username: expectedProfile.username,
         defaultStoreLocationId: null,
       });
     },
@@ -222,7 +240,7 @@ describe('authentication HTTP flow', () => {
 
   it('logout revokes the server session, even if the old cookie is replayed', async () => {
     const browser = request.agent(app);
-    const login = await browser.post('/api/auth/register').send(credentials);
+    const login = await browser.post('/api/auth/register').send(registration);
     const oldCookie = cookieFrom(login);
     const logout = await browser.post('/api/auth/logout');
     expect(logout.status).toBe(204);
@@ -254,17 +272,14 @@ describe('authentication HTTP flow', () => {
   it('keeps different browsers and their identities isolated', async () => {
     const alice = request.agent(app);
     const bob = request.agent(app);
-    await alice.post('/api/auth/register').send(credentials).expect(201);
+    await alice.post('/api/auth/register').send(registration).expect(201);
     const bobId = '9007199254740994';
     repository.save.mockImplementationOnce(async (values) => {
       const user = { ...values, userId: bobId } as StoredUser;
       users.set(user.userId, user);
       return user;
     });
-    await bob
-      .post('/api/auth/register')
-      .send({ ...credentials, email: 'bob@example.com' })
-      .expect(201);
+    await bob.post('/api/auth/register').send(bobRegistration).expect(201);
 
     const aliceResponse = await alice
       .get('/api/auth/me')
@@ -272,6 +287,8 @@ describe('authentication HTTP flow', () => {
     expect(aliceResponse.body.data).toEqual({
       userId: aliceId,
       email: credentials.email,
+      ...profile,
+      defaultStoreLocationId: null,
     });
     expect((await bob.get('/api/auth/me')).body.data.userId).toBe(bobId);
     await alice.post('/api/auth/logout').expect(204);
@@ -281,7 +298,7 @@ describe('authentication HTTP flow', () => {
   it('rejects a cookie with a modified signature', async () => {
     const response = await request(app)
       .post('/api/auth/register')
-      .send(credentials);
+      .send(registration);
     const cookie = cookieFrom(response);
     const separator = cookie.lastIndexOf('.');
     const forgedCookie = `${cookie.slice(0, separator + 1)}invalid-signature`;
@@ -295,7 +312,7 @@ describe('authentication HTTP flow', () => {
   it('rejects an expired session even if the signed cookie is replayed', async () => {
     const response = await request(app)
       .post('/api/auth/register')
-      .send(credentials);
+      .send(registration);
     const cookie = cookieFrom(response);
     const id = sessionIdFrom(cookie);
     const stored = await new Promise<import('express-session').SessionData>(
@@ -316,7 +333,7 @@ describe('authentication HTTP flow', () => {
 
   it('does not return a user that has been deleted since login', async () => {
     const browser = request.agent(app);
-    await browser.post('/api/auth/register').send(credentials).expect(201);
+    await browser.post('/api/auth/register').send(registration).expect(201);
     users.clear();
     const response = await browser.get('/api/auth/me');
     expect(response.status).toBe(404);
@@ -328,7 +345,7 @@ describe('authentication HTTP flow', () => {
 
   it('returns a sanitized server error when the session store cannot read a cookie', async () => {
     const browser = request.agent(app);
-    await browser.post('/api/auth/register').send(credentials).expect(201);
+    await browser.post('/api/auth/register').send(registration).expect(201);
     vi.spyOn(state.store!, 'get').mockImplementationOnce((_id, callback) => {
       callback(new Error('private session database failure'));
     });
@@ -344,7 +361,10 @@ describe('authentication HTTP flow', () => {
 
 describe('authentication failures and validation', () => {
   it('uses the same public error for an unknown email and an incorrect password', async () => {
-    await request(app).post('/api/auth/register').send(credentials).expect(201);
+    await request(app)
+      .post('/api/auth/register')
+      .send(registration)
+      .expect(201);
     const wrongPassword = await request(app)
       .post('/api/auth/login')
       .send({ ...credentials, password: 'wrong' });
@@ -362,11 +382,14 @@ describe('authentication failures and validation', () => {
   });
 
   it.each([
-    { path: 'register', body: { email: 'not-an-email', password } },
-    { path: 'register', body: { ...credentials, password: 'short' } },
+    { path: 'register', body: { ...registration, email: 'not-an-email' } },
+    { path: 'register', body: { ...registration, password: 'short' } },
+    { path: 'register', body: credentials },
+    { path: 'register', body: { ...registration, firstName: '  ' } },
+    { path: 'register', body: { ...registration, username: 'no spaces' } },
     { path: 'login', body: { email: credentials.email } },
     { path: 'login', body: { ...credentials, password: '' } },
-    { path: 'register', body: { ...credentials, userId: 'someone-else' } },
+    { path: 'register', body: { ...registration, userId: 'someone-else' } },
     { path: 'login', body: { ...credentials, userId: 'someone-else' } },
   ])(
     'rejects invalid $path input before accessing storage: $body',
@@ -402,7 +425,7 @@ describe('authentication failures and validation', () => {
     );
     const response = await request(app)
       .post('/api/auth/register')
-      .send(credentials);
+      .send(registration);
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
       status: 'error',
@@ -424,5 +447,92 @@ describe('authentication failures and validation', () => {
       message: 'Internal Server Error',
     });
     expect(response.headers['set-cookie']).toBeUndefined();
+  });
+});
+
+describe('profile updates', () => {
+  const update = { firstName: 'Alicia', lastName: 'Jones', username: 'ajones' };
+
+  it('requires a session before validating or accessing storage', async () => {
+    const response = await request(app).patch('/api/auth/profile').send(update);
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      status: 'error',
+      message: 'Please log in.',
+    });
+    for (const operation of Object.values(repository)) {
+      expect(operation).not.toHaveBeenCalled();
+    }
+  });
+
+  it('updates the signed-in user, normalizes input, and is reflected by /me', async () => {
+    const browser = request.agent(app);
+    await browser.post('/api/auth/register').send(registration).expect(201);
+
+    const response = await browser.patch('/api/auth/profile').send({
+      firstName: ' Alicia ',
+      lastName: ' Jones ',
+      username: ' AJones ',
+    });
+
+    const expected = {
+      status: 'success',
+      data: {
+        userId: aliceId,
+        email: credentials.email,
+        ...update,
+        defaultStoreLocationId: null,
+      },
+    };
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(expected);
+    expect(users.size).toBe(1);
+    const saved = users.get(aliceId)!;
+    expect(saved).toMatchObject(update);
+    expect(await argon2.verify(saved.passwordHash, password)).toBe(true);
+    expect(JSON.stringify(response.body)).not.toContain(saved.passwordHash);
+    expect((await browser.get('/api/auth/me')).body).toEqual(expected);
+  });
+
+  it.each([
+    { label: 'a missing field', body: { firstName: 'A', lastName: 'B' } },
+    { label: 'a blank first name', body: { ...update, firstName: '   ' } },
+    { label: 'a short username', body: { ...update, username: 'ab' } },
+    { label: 'an invalid username', body: { ...update, username: 'a-b' } },
+    { label: 'an email change', body: { ...update, email: 'x@example.com' } },
+    { label: 'a userId', body: { ...update, userId: '1' } },
+  ])('rejects $label before saving', async ({ body }) => {
+    const browser = request.agent(app);
+    await browser.post('/api/auth/register').send(registration).expect(201);
+    repository.save.mockClear();
+
+    const response = await browser.patch('/api/auth/profile').send(body);
+    expect(response.status).toBe(400);
+    expect(repository.save).not.toHaveBeenCalled();
+    expect(users.get(aliceId)).toMatchObject(profile);
+  });
+
+  it('translates a duplicate username database error into a specific 409', async () => {
+    const browser = request.agent(app);
+    await browser.post('/api/auth/register').send(registration).expect(201);
+    repository.save.mockRejectedValueOnce(
+      new QueryFailedError(
+        'UPDATE users SET username = $1 WHERE user_id = $2',
+        ['bob', aliceId],
+        Object.assign(new Error('private database detail'), {
+          code: '23505',
+          constraint: 'uq_users_username',
+        }),
+      ),
+    );
+
+    const response = await browser
+      .patch('/api/auth/profile')
+      .send({ ...update, username: 'bob' });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      status: 'error',
+      message: 'Username has already been taken.',
+    });
   });
 });

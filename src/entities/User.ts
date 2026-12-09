@@ -12,6 +12,7 @@ import { StoreLocation } from './StoreLocation';
 
 @Entity('users')
 @Unique('uq_users_email', ['email'])
+@Unique('uq_users_username', ['username'])
 export class User {
   @PrimaryGeneratedColumn('identity', {
     name: 'user_id',
@@ -21,6 +22,15 @@ export class User {
 
   @Column({ type: 'varchar', length: 254 })
   email!: string;
+
+  @Column({ name: 'first_name', type: 'varchar', length: 100 })
+  firstName!: string;
+
+  @Column({ name: 'last_name', type: 'varchar', length: 100 })
+  lastName!: string;
+
+  @Column({ type: 'varchar', length: 30 })
+  username!: string;
 
   @Column({ name: 'default_store_location_id', type: 'bigint', nullable: true })
   defaultStoreLocationId!: string | null;

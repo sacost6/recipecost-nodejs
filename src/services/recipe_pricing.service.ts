@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { HttpError } from '../middleware/errorHandling/error';
 import { recipeRepository } from '../repositories/recipe.repo';
 import { ingredientProductRepository } from '../repositories/ingredient_product.repo';
@@ -34,7 +35,7 @@ export const getRecipePricingService = async (
     relations: { ingredients: { ingredient: true, unit: true } },
   });
   if (!recipe) throw new HttpError(404, 'Recipe not found');
-  await getStoreLocationByIdService(storeLocationId);
+  const store = await getStoreLocationByIdService(userId, storeLocationId);
 
   const orderedLines = [...recipe.ingredients].sort(
     (a, b) => a.sortOrder - b.sortOrder,
@@ -70,7 +71,16 @@ export const getRecipePricingService = async (
       candidates.map(async (product) => {
         productNames.set(product.productId, product.productName);
         const prices = await productPriceRepository.find({
-          where: { productId: product.productId, storeLocationId },
+          // Store-specific prices, plus prices logged for the store's
+          // retailer without a specific store.
+          where: [
+            { productId: product.productId, storeLocationId },
+            {
+              productId: product.productId,
+              retailerId: store.retailerId,
+              storeLocationId: IsNull(),
+            },
+          ],
           order: { recordedAt: 'DESC', priceId: 'DESC' },
           take: 1,
         });
@@ -184,7 +194,7 @@ export const getRecipesPricingService = async (
   userId: string,
   storeLocationId: string,
 ) => {
-  await getStoreLocationByIdService(storeLocationId);
+  await getStoreLocationByIdService(userId, storeLocationId);
   const recipes = await recipeRepository.find({
     where: { userId },
     order: { name: 'ASC', recipeId: 'ASC' },

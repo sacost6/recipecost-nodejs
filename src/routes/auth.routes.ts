@@ -6,12 +6,14 @@ import {
   getUser,
   changePassword,
   updateDefaultStore,
+  updateProfile,
 } from '../controllers/auth.controller';
 import {
   changePasswordSchema,
   loginSchema,
   registerSchema,
   defaultStoreSchema,
+  updateProfileSchema,
 } from '../schemas/auth.schema';
 import { validateRequest } from '../middleware/validateRequest.middleware';
 import { requireAuth } from '../middleware/requireAuth.middleware';
@@ -39,6 +41,13 @@ authRoutes.patch(
   requireAuth,
   validateRequest(defaultStoreSchema),
   updateDefaultStore,
+);
+
+authRoutes.patch(
+  '/profile',
+  requireAuth,
+  validateRequest(updateProfileSchema),
+  updateProfile,
 );
 
 authRoutes.post(

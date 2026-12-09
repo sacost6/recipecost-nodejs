@@ -100,10 +100,16 @@ describe.skipIf(!database.url)(
       [alice, bob] = await users.save([
         users.create({
           email: 'alice@example.com',
+          firstName: 'Alice',
+          lastName: 'Fixture',
+          username: 'alice',
           passwordHash: 'fixture-only',
         }),
         users.create({
           email: 'bob@example.com',
+          firstName: 'Bob',
+          lastName: 'Fixture',
+          username: 'bob',
           passwordHash: 'fixture-only',
         }),
       ]);
@@ -129,6 +135,7 @@ describe.skipIf(!database.url)(
       [store, otherStore] = await locations.save(
         ['1', '2'].map((number) =>
           locations.create({
+            userId: alice.userId,
             retailerId: retailer.retailerId,
             storeNumber: number,
             addressLine1: `${number} Test Street`,
@@ -184,6 +191,7 @@ describe.skipIf(!database.url)(
       const saved = await prices.save(
         prices.create({
           productId: product.productId,
+          retailerId: store.retailerId,
           storeLocationId: store.storeLocationId,
           price: '3.50',
           currencyCode: 'USD',

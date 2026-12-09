@@ -73,14 +73,30 @@ vi.mock('../../repositories/ingredient.repo', () => ({
 }));
 vi.mock('../../data-source', async () => {
   const { DataSource } = await import('typeorm');
-  const { User } = await import('../../entities/User.js');
+  // User's relations reach most of the model, so register every entity.
+  const entityModules = await Promise.all(
+    [
+      'Ingredient',
+      'IngredientCategory',
+      'IngredientDensity',
+      'IngredientProduct',
+      'IngredientUnitConversion',
+      'ProductPrice',
+      'Recipe',
+      'RecipeIngredient',
+      'Retailer',
+      'StoreLocation',
+      'Unit',
+      'User',
+    ].map((name) => import(`../../entities/${name}.ts`)),
+  );
   state.source = new DataSource({
     type: 'postgres',
     url:
       process.env.AUTH_TEST_DATABASE_URL ??
       'postgresql://unused:unused@127.0.0.1:1/unused',
     schema: state.schema,
-    entities: [User],
+    entities: entityModules.flatMap((module) => Object.values(module)),
     synchronize: false,
     logging: false,
     extra: { connectionTimeoutMillis: 5000, statement_timeout: 10000 },
@@ -130,6 +146,8 @@ const credentials = {
   email: 'alice@example.com',
   password: '  actual postgres test password  ',
 };
+const profile = { firstName: 'Alice', lastName: 'Smith', username: 'alice_s' };
+const newUser = { ...profile, ...credentials };
 
 describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
   'authentication with real PostgreSQL',
@@ -149,7 +167,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
     beforeEach(async () => {
       vi.stubEnv('NODE_ENV', 'test');
       await state.source!.query(
-        `TRUNCATE "${state.schema}"."session", "${state.schema}"."users" RESTART IDENTITY`,
+        `TRUNCATE "${state.schema}"."session", "${state.schema}"."users" RESTART IDENTITY CASCADE`,
       );
     });
 
@@ -172,7 +190,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const browser = request.agent(app);
       const response = await browser
         .post('/api/auth/register')
-        .send({ ...credentials, email: ' ALICE@Example.com ' });
+        .send({ ...newUser, email: ' ALICE@Example.com ' });
       expect(response.status).toBe(201);
       const { userId } = response.body.data;
       expect(typeof userId).toBe('string');
@@ -193,6 +211,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       expect(response.body.data).toEqual({
         userId,
         email: credentials.email,
+        ...profile,
         defaultStoreLocationId: null,
       });
 
@@ -211,13 +230,14 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
     });
 
     it('enforces normalized email uniqueness in PostgreSQL', async () => {
-      await request(app)
-        .post('/api/auth/register')
-        .send(credentials)
-        .expect(201);
+      await request(app).post('/api/auth/register').send(newUser).expect(201);
       const duplicate = await request(app)
         .post('/api/auth/register')
-        .send({ ...credentials, email: ' ALICE@EXAMPLE.COM ' });
+        .send({
+          ...newUser,
+          username: 'different_user',
+          email: ' ALICE@EXAMPLE.COM ',
+        });
       expect(duplicate.status).toBe(409);
       expect(duplicate.body).toEqual({
         status: 'error',
@@ -228,8 +248,8 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
 
     it('allows only one of two concurrent registrations for the same email', async () => {
       const responses = await Promise.all([
-        request(app).post('/api/auth/register').send(credentials),
-        request(app).post('/api/auth/register').send(credentials),
+        request(app).post('/api/auth/register').send(newUser),
+        request(app).post('/api/auth/register').send(newUser),
       ]);
       expect(responses.map((response) => response.status).sort()).toEqual([
         201, 409,
@@ -241,7 +261,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const browser = request.agent(app);
       const registration = await browser
         .post('/api/auth/register')
-        .send(credentials)
+        .send(newUser)
         .expect(201);
       const oldCookie = cookieFrom(registration);
       const login = await browser
@@ -263,7 +283,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
 
     it('rejects invalid credentials without creating a new persisted session', async () => {
       const browser = request.agent(app);
-      await browser.post('/api/auth/register').send(credentials).expect(201);
+      await browser.post('/api/auth/register').send(newUser).expect(201);
       await browser.post('/api/auth/logout').expect(204);
       for (const input of [
         { ...credentials, password: 'wrong password' },
@@ -283,7 +303,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const browser = request.agent(app);
       const registration = await browser
         .post('/api/auth/register')
-        .send(credentials)
+        .send(newUser)
         .expect(201);
       const cookie = cookieFrom(registration);
       await browser.post('/api/auth/logout').expect(204);
@@ -299,7 +319,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
     it('honors session expiration stored in PostgreSQL', async () => {
       const response = await request(app)
         .post('/api/auth/register')
-        .send(credentials)
+        .send(newUser)
         .expect(201);
       const cookie = cookieFrom(response);
       await state.source!.query(
@@ -313,12 +333,69 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const browser = request.agent(app);
       const response = await browser
         .post('/api/auth/register')
-        .send(credentials)
+        .send(newUser)
         .expect(201);
       await userRepository.delete({ userId: response.body.data.userId });
       const me = await browser.get('/api/auth/me');
       expect(me.status).toBe(404);
       expect(me.body).toEqual({ status: 'error', message: 'User not found.' });
+    });
+
+    it('enforces case-insensitive username uniqueness in PostgreSQL', async () => {
+      await request(app).post('/api/auth/register').send(newUser).expect(201);
+      const duplicate = await request(app)
+        .post('/api/auth/register')
+        .send({
+          ...newUser,
+          email: 'bob@example.com',
+          username: ' ALICE_S ',
+        });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body).toEqual({
+        status: 'error',
+        message: 'Username has already been taken.',
+      });
+      expect(await userRepository.count()).toBe(1);
+    });
+
+    it("persists profile updates and rejects taking another user's username", async () => {
+      await request(app)
+        .post('/api/auth/register')
+        .send({ ...newUser, email: 'bob@example.com', username: 'bob' })
+        .expect(201);
+      const alice = request.agent(app);
+      const registered = await alice
+        .post('/api/auth/register')
+        .send(newUser)
+        .expect(201);
+      const { userId } = registered.body.data;
+
+      const updated = await alice
+        .patch('/api/auth/profile')
+        .send({ firstName: 'Alicia', lastName: 'Jones', username: 'AJones' });
+      expect(updated.status).toBe(200);
+      expect(updated.body.data).toEqual({
+        userId,
+        email: credentials.email,
+        firstName: 'Alicia',
+        lastName: 'Jones',
+        username: 'ajones',
+        defaultStoreLocationId: null,
+      });
+      expect(await userRepository.findOneByOrFail({ userId })).toMatchObject({
+        firstName: 'Alicia',
+        lastName: 'Jones',
+        username: 'ajones',
+      });
+
+      const taken = await alice
+        .patch('/api/auth/profile')
+        .send({ firstName: 'Alicia', lastName: 'Jones', username: 'Bob' });
+      expect(taken.status).toBe(409);
+      expect(taken.body.message).toBe('Username has already been taken.');
+      expect((await userRepository.findOneByOrFail({ userId })).username).toBe(
+        'ajones',
+      );
     });
   },
 );

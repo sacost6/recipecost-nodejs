@@ -6,32 +6,42 @@ import {
 } from '../schemas/store_location.schema';
 import { HttpError } from '../middleware/errorHandling/error';
 
-export const getStoreLocationsService = async (): Promise<StoreLocation[]> => {
+const notFound = () => new HttpError(404, 'Store location does not exist.');
+
+// Store locations are private: every lookup is scoped to the owning user, and
+// another user's store is reported as missing.
+export const getStoreLocationsService = async (
+  userId: string,
+): Promise<StoreLocation[]> => {
   return storeLocationRepository.find({
+    where: { userId },
     relations: { retailer: true },
     order: { retailerId: 'ASC' },
   });
 };
 
 export const getStoreLocationByIdService = async (
+  userId: string,
   storeLocationId: string,
 ): Promise<StoreLocation> => {
   const location = await storeLocationRepository.findOne({
-    where: { storeLocationId },
+    where: { storeLocationId, userId },
     relations: { retailer: true },
   });
 
   if (!location) {
-    throw new HttpError(404, 'Store location does not exist.');
+    throw notFound();
   }
 
   return location;
 };
 
 export const createStoreLocationService = async (
+  userId: string,
   input: CreateStoreLocationInput,
 ): Promise<StoreLocation> => {
   const storeLocation = storeLocationRepository.create({
+    userId,
     retailerId: input.retailerId,
     storeNumber: input.storeNumber ?? null,
     addressLine1: input.streetName,
@@ -45,7 +55,7 @@ export const createStoreLocationService = async (
 
   const savedLocation = await storeLocationRepository.save(storeLocation);
   const locationWithRetailer = await storeLocationRepository.findOne({
-    where: { storeLocationId: savedLocation.storeLocationId },
+    where: { storeLocationId: savedLocation.storeLocationId, userId },
     relations: { retailer: true },
   });
 
@@ -57,11 +67,15 @@ export const createStoreLocationService = async (
 };
 
 export const updateStoreLocationService = async (
+  userId: string,
   storeLocationId: string,
   input: UpdateStoreLocationInput,
 ): Promise<StoreLocation> => {
-  const location = await storeLocationRepository.findOneBy({ storeLocationId });
-  if (!location) throw new HttpError(404, 'Store location does not exist.');
+  const location = await storeLocationRepository.findOneBy({
+    storeLocationId,
+    userId,
+  });
+  if (!location) throw notFound();
   const changes: Partial<StoreLocation> = {};
   if (input.retailerId !== undefined) changes.retailerId = input.retailerId;
   if (input.storeNumber !== undefined) changes.storeNumber = input.storeNumber;
@@ -78,7 +92,7 @@ export const updateStoreLocationService = async (
   storeLocationRepository.merge(location, changes);
   const saved = await storeLocationRepository.save(location);
   const hydrated = await storeLocationRepository.findOne({
-    where: { storeLocationId: saved.storeLocationId },
+    where: { storeLocationId: saved.storeLocationId, userId },
     relations: { retailer: true },
   });
   if (!hydrated) {
@@ -88,10 +102,14 @@ export const updateStoreLocationService = async (
 };
 
 export const deleteStoreLocationService = async (
+  userId: string,
   storeLocationId: string,
 ): Promise<void> => {
-  const location = await storeLocationRepository.findOneBy({ storeLocationId });
-  if (!location) throw new HttpError(404, 'Store location does not exist.');
+  const location = await storeLocationRepository.findOneBy({
+    storeLocationId,
+    userId,
+  });
+  if (!location) throw notFound();
   const { productPriceRepository } =
     await import('../repositories/product_price.repo');
   const priceCount = await productPriceRepository.count({
@@ -103,5 +121,5 @@ export const deleteStoreLocationService = async (
       `This store has ${priceCount} recorded ${priceCount === 1 ? 'price' : 'prices'} and cannot be deleted.`,
     );
   }
-  await storeLocationRepository.delete({ storeLocationId });
+  await storeLocationRepository.delete({ storeLocationId, userId });
 };

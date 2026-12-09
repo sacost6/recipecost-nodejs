@@ -76,6 +76,7 @@ describe('store location endpoints', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'success', data: [row] });
     expect(repository.find).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: sessionUserId },
       relations: { retailer: true },
       order: { retailerId: 'ASC' },
     });
@@ -88,7 +89,7 @@ describe('store location endpoints', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'success', data: row });
     expect(repository.findOne).toHaveBeenCalledExactlyOnceWith({
-      where: { storeLocationId },
+      where: { storeLocationId, userId: sessionUserId },
       relations: { retailer: true },
     });
   });
@@ -109,6 +110,7 @@ describe('store location endpoints', () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ status: 'success', data: row });
     expect(repository.create).toHaveBeenCalledExactlyOnceWith({
+      userId: sessionUserId,
       retailerId,
       storeNumber: null,
       addressLine1: input.streetName,

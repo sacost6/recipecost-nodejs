@@ -125,6 +125,9 @@ describe.skipIf(!testUrl)('ingredients API with real PostgreSQL', () => {
     const owner = await users.save(
       users.create({
         email: 'ingredient-owner@example.com',
+        firstName: 'Ingredient',
+        lastName: 'Owner',
+        username: 'ingredient_owner',
         passwordHash: 'fixture-only',
       }),
     );
@@ -178,10 +181,14 @@ describe.skipIf(!testUrl)('ingredients API with real PostgreSQL', () => {
 
   async function seedProduct(ingredient: Ingredient) {
     const unit = await seedUnit();
+    const fixtureId = randomUUID().replaceAll('-', '');
     const users = AppDataSource.getRepository(User);
     const owner = await users.save(
       users.create({
-        email: `ingredient-fixture-${randomUUID()}@example.com`,
+        email: `ingredient-fixture-${fixtureId}@example.com`,
+        firstName: 'Fixture',
+        lastName: 'Owner',
+        username: `fixture_${fixtureId.slice(0, 22)}`,
         passwordHash: 'not-used-for-authentication-in-ingredient-tests',
       }),
     );

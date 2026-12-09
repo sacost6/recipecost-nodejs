@@ -5,20 +5,39 @@ import {
   nonnegativeDecimal12_2Schema,
 } from './common.schema';
 
-const createProductPriceBodySchema = z.strictObject({
-  productId: positiveBigintIdSchema,
-  storeLocationId: positiveBigintIdSchema,
-  price: nonnegativeDecimal12_2Schema,
-  currencyCode: currencyCodeSchema,
-  source: z.enum(['manual', 'kroger']).optional(),
-  recordedAt: z.string().datetime().optional(),
-});
+const requireRetailerOrStore = {
+  message: 'A retailer is required.',
+  path: ['retailerId'],
+};
 
-const updateProductPriceBodySchema = z.strictObject({
-  storeLocationId: positiveBigintIdSchema,
-  price: nonnegativeDecimal12_2Schema,
-  currencyCode: currencyCodeSchema,
-});
+// The store location is optional; when it is given, the retailer may be
+// omitted and is taken from the store.
+const createProductPriceBodySchema = z
+  .strictObject({
+    productId: positiveBigintIdSchema,
+    retailerId: positiveBigintIdSchema.optional(),
+    storeLocationId: positiveBigintIdSchema.nullable().optional(),
+    price: nonnegativeDecimal12_2Schema,
+    currencyCode: currencyCodeSchema,
+    source: z.enum(['manual', 'kroger']).optional(),
+    recordedAt: z.string().datetime().optional(),
+  })
+  .refine(
+    (body) => body.retailerId !== undefined || Boolean(body.storeLocationId),
+    requireRetailerOrStore,
+  );
+
+const updateProductPriceBodySchema = z
+  .strictObject({
+    retailerId: positiveBigintIdSchema.optional(),
+    storeLocationId: positiveBigintIdSchema.nullable().optional(),
+    price: nonnegativeDecimal12_2Schema,
+    currencyCode: currencyCodeSchema,
+  })
+  .refine(
+    (body) => body.retailerId !== undefined || Boolean(body.storeLocationId),
+    requireRetailerOrStore,
+  );
 
 export const createProductPriceSchema = z.object({
   body: createProductPriceBodySchema,

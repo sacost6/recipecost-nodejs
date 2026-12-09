@@ -1,25 +1,35 @@
 import * as argon2 from 'argon2';
 import { userRepository } from '../repositories/user.repo';
+import type { User } from '../entities/User';
 import type {
   ChangePasswordInput,
   RegisterInput,
   LoginInput,
+  UpdateProfileInput,
 } from '../schemas/auth.schema';
 import { HttpError } from '../middleware/errorHandling/error';
 
+const toPublicUser = (user: User) => ({
+  userId: user.userId,
+  email: user.email,
+  firstName: user.firstName,
+  lastName: user.lastName,
+  username: user.username,
+  defaultStoreLocationId: user.defaultStoreLocationId ?? null,
+});
+
 export const registerService = async (input: RegisterInput) => {
   const user = userRepository.create({
+    firstName: input.firstName,
+    lastName: input.lastName,
+    username: input.username,
     email: input.email,
     passwordHash: await argon2.hash(input.password),
   });
 
   const savedUser = await userRepository.save(user);
 
-  return {
-    userId: savedUser.userId,
-    email: savedUser.email,
-    defaultStoreLocationId: savedUser.defaultStoreLocationId ?? null,
-  };
+  return toPublicUser(savedUser);
 };
 
 export const loginService = async (input: LoginInput) => {
@@ -42,11 +52,7 @@ export const loginService = async (input: LoginInput) => {
     throw new HttpError(401, 'Invalid email or password.');
   }
 
-  return {
-    userId: user.userId,
-    email: user.email,
-    defaultStoreLocationId: user.defaultStoreLocationId ?? null,
-  };
+  return toPublicUser(user);
 };
 
 export const getUserService = async (userId: string) => {
@@ -58,11 +64,21 @@ export const getUserService = async (userId: string) => {
     throw new HttpError(404, 'User not found.');
   }
 
-  return {
-    userId: user.userId,
-    email: user.email,
-    defaultStoreLocationId: user.defaultStoreLocationId ?? null,
-  };
+  return toPublicUser(user);
+};
+
+export const updateProfileService = async (
+  userId: string,
+  input: UpdateProfileInput,
+) => {
+  const user = await userRepository.findOneBy({ userId });
+  if (!user) throw new HttpError(404, 'User not found.');
+
+  user.firstName = input.firstName;
+  user.lastName = input.lastName;
+  user.username = input.username;
+
+  return toPublicUser(await userRepository.save(user));
 };
 
 export const updateDefaultStoreService = async (
@@ -72,7 +88,10 @@ export const updateDefaultStoreService = async (
   if (storeLocationId !== null) {
     const { storeLocationRepository } =
       await import('../repositories/store_location.repo');
-    const store = await storeLocationRepository.findOneBy({ storeLocationId });
+    const store = await storeLocationRepository.findOneBy({
+      storeLocationId,
+      userId,
+    });
     if (!store) throw new HttpError(404, 'Store location does not exist.');
   }
 
@@ -80,11 +99,7 @@ export const updateDefaultStoreService = async (
   if (!user) throw new HttpError(404, 'User not found.');
   user.defaultStoreLocationId = storeLocationId;
   const saved = await userRepository.save(user);
-  return {
-    userId: saved.userId,
-    email: saved.email,
-    defaultStoreLocationId: saved.defaultStoreLocationId ?? null,
-  };
+  return toPublicUser(saved);
 };
 
 export const changePasswordService = async (

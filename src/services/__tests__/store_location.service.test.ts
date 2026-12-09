@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../middleware/errorHandling/error';
 import {
   createStoreLocationService,
+  deleteStoreLocationService,
   getStoreLocationByIdService,
   getStoreLocationsService,
+  updateStoreLocationService,
 } from '../store_location.service';
 
 const repository = vi.hoisted(() => ({
@@ -11,11 +13,15 @@ const repository = vi.hoisted(() => ({
   save: vi.fn(),
   find: vi.fn(),
   findOne: vi.fn(),
+  findOneBy: vi.fn(),
+  merge: vi.fn(),
+  delete: vi.fn(),
 }));
 vi.mock('../../repositories/store_location.repo', () => ({
   storeLocationRepository: repository,
 }));
 
+const userId = '9007199254740991';
 const storeLocationId = '9007199254740993';
 const retailerId = '9007199254740995';
 const retailer = { retailerId, name: 'Market' };
@@ -50,36 +56,40 @@ beforeEach(() => {
 
 describe('store location reads', () => {
   it('lists locations with retailer names and stable retailer ordering', async () => {
-    await expect(getStoreLocationsService()).resolves.toEqual([location]);
+    await expect(getStoreLocationsService(userId)).resolves.toEqual([location]);
     expect(repository.find).toHaveBeenCalledExactlyOnceWith({
+      where: { userId },
       relations: { retailer: true },
       order: { retailerId: 'ASC' },
     });
   });
 
   it('loads a location and retailer by exact bigint ID', async () => {
-    await expect(getStoreLocationByIdService(storeLocationId)).resolves.toBe(
-      location,
-    );
+    await expect(
+      getStoreLocationByIdService(userId, storeLocationId),
+    ).resolves.toBe(location);
     expect(repository.findOne).toHaveBeenCalledExactlyOnceWith({
-      where: { storeLocationId },
+      where: { storeLocationId, userId },
       relations: { retailer: true },
     });
   });
 
-  it('returns 404 when a location does not exist', async () => {
+  it('returns 404 when a location does not exist or belongs to another user', async () => {
     repository.findOne.mockResolvedValue(null);
-    await expect(getStoreLocationByIdService(storeLocationId)).rejects.toEqual(
-      new HttpError(404, 'Store location does not exist.'),
-    );
+    await expect(
+      getStoreLocationByIdService(userId, storeLocationId),
+    ).rejects.toEqual(new HttpError(404, 'Store location does not exist.'));
   });
 });
 
 describe('store location creation', () => {
   it('maps form fields, defaults optional values, then returns the hydrated retailer', async () => {
-    await expect(createStoreLocationService(input)).resolves.toBe(location);
+    await expect(createStoreLocationService(userId, input)).resolves.toBe(
+      location,
+    );
 
     expect(repository.create).toHaveBeenCalledExactlyOnceWith({
+      userId,
       retailerId,
       storeNumber: null,
       addressLine1: '123 Main St',
@@ -92,7 +102,7 @@ describe('store location creation', () => {
     });
     expect(repository.save).toHaveBeenCalledOnce();
     expect(repository.findOne).toHaveBeenCalledExactlyOnceWith({
-      where: { storeLocationId },
+      where: { storeLocationId, userId },
       relations: { retailer: true },
     });
   });
@@ -105,8 +115,9 @@ describe('store location creation', () => {
       stateCode: null,
       postalCode: null,
     };
-    await createStoreLocationService(completeInput);
+    await createStoreLocationService(userId, completeInput);
     expect(repository.create).toHaveBeenCalledExactlyOnceWith({
+      userId,
       retailerId,
       storeNumber: ' 004 ',
       addressLine1: '123 Main St',
@@ -121,7 +132,7 @@ describe('store location creation', () => {
 
   it('reports a server error if the saved location cannot be reloaded', async () => {
     repository.findOne.mockResolvedValue(null);
-    await expect(createStoreLocationService(input)).rejects.toEqual(
+    await expect(createStoreLocationService(userId, input)).rejects.toEqual(
       new HttpError(500, 'Unable to load the created store location.'),
     );
   });
@@ -129,7 +140,31 @@ describe('store location creation', () => {
   it('propagates database errors from the insert', async () => {
     const error = new Error('database unavailable');
     repository.save.mockRejectedValue(error);
-    await expect(createStoreLocationService(input)).rejects.toBe(error);
+    await expect(createStoreLocationService(userId, input)).rejects.toBe(error);
     expect(repository.findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('store location ownership', () => {
+  it("does not update another user's store", async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(
+      updateStoreLocationService(userId, storeLocationId, {
+        city: 'Elsewhere',
+      }),
+    ).rejects.toEqual(new HttpError(404, 'Store location does not exist.'));
+    expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
+      storeLocationId,
+      userId,
+    });
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("does not delete another user's store", async () => {
+    repository.findOneBy.mockResolvedValue(null);
+    await expect(
+      deleteStoreLocationService(userId, storeLocationId),
+    ).rejects.toEqual(new HttpError(404, 'Store location does not exist.'));
+    expect(repository.delete).not.toHaveBeenCalled();
   });
 });

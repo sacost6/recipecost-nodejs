@@ -11,9 +11,10 @@ import {
   CreateStoreLocationInput,
   UpdateStoreLocationInput,
 } from '../schemas/store_location.schema';
+import { requireUserId } from './utils/auth';
 
 export const getStoreLocations = async (req: Request, res: Response) => {
-  const locations = await getStoreLocationsService();
+  const locations = await getStoreLocationsService(requireUserId(req));
 
   res.status(200).json({
     status: 'success',
@@ -27,7 +28,10 @@ export const getStoreLocationById = async (
 ) => {
   const { storeLocationId } = req.params;
 
-  const location = await getStoreLocationByIdService(storeLocationId);
+  const location = await getStoreLocationByIdService(
+    requireUserId(req),
+    storeLocationId,
+  );
 
   res.status(200).json({
     status: 'success',
@@ -39,7 +43,10 @@ export const createStoreLocation = async (
   req: Request<Record<string, never>, unknown, CreateStoreLocationInput>,
   res: Response,
 ) => {
-  const location = await createStoreLocationService(req.body);
+  const location = await createStoreLocationService(
+    requireUserId(req),
+    req.body,
+  );
 
   res.status(201).json({
     status: 'success',
@@ -52,6 +59,7 @@ export const updateStoreLocation = async (
   res: Response,
 ) => {
   const location = await updateStoreLocationService(
+    requireUserId(req),
     req.params.storeLocationId,
     req.body,
   );
@@ -62,6 +70,9 @@ export const deleteStoreLocation = async (
   req: Request<StoreLocationParamsSchema>,
   res: Response,
 ) => {
-  await deleteStoreLocationService(req.params.storeLocationId);
+  await deleteStoreLocationService(
+    requireUserId(req),
+    req.params.storeLocationId,
+  );
   res.status(204).send();
 };
