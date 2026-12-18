@@ -18,6 +18,7 @@ import { AddDefaultStoreLocation1793200000000 } from '../1793200000000-AddDefaul
 import { AddUserProfileFields1793500000000 } from '../1793500000000-AddUserProfileFields';
 import { AddRetailerToProductPrices1793600000000 } from '../1793600000000-AddRetailerToProductPrices';
 import { AddUserToStoreLocations1793700000000 } from '../1793700000000-AddUserToStoreLocations';
+import { ReferenceDataAndSessionTable1793750000000 } from '../1793750000000-ReferenceDataAndSessionTable';
 import { SharedDensitiesAndRefuse1793800000000 } from '../1793800000000-SharedDensitiesAndRefuse';
 import { SeedSharedIngredientDefaults1793900000000 } from '../1793900000000-SeedSharedIngredientDefaults';
 import {
@@ -39,29 +40,11 @@ const earlierMigrations: MigrationInterface[] = [
   new AddUserProfileFields1793500000000(),
   new AddRetailerToProductPrices1793600000000(),
   new AddUserToStoreLocations1793700000000(),
+  // Adds the units and the categories the seed matches by name.
+  new ReferenceDataAndSessionTable1793750000000(),
 ];
 const sharedDensitiesMigration = new SharedDensitiesAndRefuse1793800000000();
 const seedMigration = new SeedSharedIngredientDefaults1793900000000();
-
-// As in the dev database; units and categories aren't created by migrations.
-const categories = [
-  'Vegetables',
-  'Fruits',
-  'Dairy',
-  'Eggs',
-  'Meat',
-  'Poultry',
-  'Seafood',
-  'Grains and Pasta',
-  'Beans and Legumes',
-  'Nuts and Seeds',
-  'Herbs and Spices',
-  'Oils and Fats',
-  'Baking Ingredients',
-  'Sugar and Sweeteners',
-  'Sauces and Condiments',
-  'Stocks and Broths',
-];
 
 describe.skipIf(!databaseUrl)(
   'shared ingredient default migrations with PostgreSQL',
@@ -130,13 +113,8 @@ describe.skipIf(!databaseUrl)(
         await migration.up(runner);
       }
 
-      await query(
-        'INSERT INTO "ingredient_categories" ("name") SELECT unnest($1::text[])',
-        [categories],
-      );
       [{ unit_id: unitId }] = await query<{ unit_id: number }>(
-        `INSERT INTO "units" ("name", "abbreviation", "unit_type", "conversion_to_base")
-         VALUES ('Pound', 'lb', 'weight', 453.59237) RETURNING "unit_id"`,
+        `SELECT "unit_id" FROM "units" WHERE "abbreviation" = 'lb'`,
       );
       [{ user_id: userId }] = await query<{ user_id: string }>(
         `INSERT INTO "users" ("email", "password_hash", "first_name", "last_name", "username")

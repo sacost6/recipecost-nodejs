@@ -9,7 +9,8 @@ export const sessionMiddleware = session({
   secret: env.SESSION_SECRET,
   store: new PgSessionStore({
     conString: env.DATABASE_URL,
-    createTableIfMissing: env.NODE_ENV === 'development',
+    createTableIfMissing:
+      env.NODE_ENV === 'development' || env.NODE_ENV === 'production',
   }),
   resave: false,
   saveUninitialized: false,

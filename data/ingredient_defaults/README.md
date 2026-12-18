@@ -11,7 +11,7 @@ Shared ingredients are rows in `ingredients` with `user_id` NULL. Their defaults
 - `backend/scripts/build_shared_ingredient_defaults.py` turns these files into `backend/src/migrations-v2/data/shared-ingredient-defaults-2026-12.ts`. Run it from the repository root: `python -I backend/scripts/build_shared_ingredient_defaults.py`, then `npx --prefix backend prettier --write` on the output.
 - The migration `1793900000000-SeedSharedIngredientDefaults` inserts that file: every ingredient named in either CSV (70) and every density (54).
   - Names that already exist as shared ingredients are skipped.
-  - Categories are matched by name with `../ingredient_categories.sql`. Migrations don't create categories, so where they're missing the ingredients get none.
+  - Categories are matched by name with the ones the earlier migration `1793750000000-ReferenceDataAndSessionTable` creates, so every shared ingredient gets one.
   - Rolling back removes the seeded densities, and the seeded ingredients that no product or recipe line uses.
 - A migration is a fixed record. Once it has run anywhere, don't regenerate its data file. To change the defaults, write a new data file and a new migration.
 
@@ -22,7 +22,7 @@ Each density is stored the way the app stores one a user confirms: edible grams 
 `densities.csv` has one row per ingredient: the USDA volume portion its density comes from. The columns match the `ingredient_densities` table, plus:
 
 - `ndb_number`: the SR28 food the refuse comes from. For SR Legacy rows it's the same food. For survey rows (`data_type` "Survey (FNDDS)") it's the matching raw food.
-- `density_grams_per_ml`: `gram_weight / (portion_amount × mL in measure_unit)`, using the factors in `../units.sql`. USDA portions weigh the edible part.
+- `density_grams_per_ml`: `gram_weight / (portion_amount × mL in measure_unit)`, using the unit factors in `backend/src/migrations-v2/data/reference-data-2026-12.ts`. USDA portions weigh the edible part.
 - `refuse_percent` and `refuse_description`: the share of the food as bought that is waste (peel, seeds, trimmings).
 - `as_purchased_grams_per_ml`: `density_grams_per_ml / (1 − refuse_percent / 100)`, for reference. The database stores the edible density and the refuse, and pricing works this value out from them.
 

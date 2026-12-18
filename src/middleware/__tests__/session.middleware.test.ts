@@ -83,7 +83,7 @@ describe('session middleware configuration and cookies', () => {
     expect(cookie).toContain('SameSite=Lax');
     expect(storeOptions).toHaveBeenCalledWith({
       conString: settings.DATABASE_URL,
-      createTableIfMissing: false,
+      createTableIfMissing: true,
     });
   });
 
