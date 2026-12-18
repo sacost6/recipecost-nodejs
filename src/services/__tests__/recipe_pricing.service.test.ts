@@ -7,7 +7,8 @@ const recipeRepository = vi.hoisted(() => ({ findOne: vi.fn() }));
 const ingredientProductRepository = vi.hoisted(() => ({ find: vi.fn() }));
 const productPriceRepository = vi.hoisted(() => ({ find: vi.fn() }));
 const conversionRepository = vi.hoisted(() => ({ find: vi.fn() }));
-const densityRepository = vi.hoisted(() => ({ findOneBy: vi.fn() }));
+const unitRepository = vi.hoisted(() => ({ find: vi.fn() }));
+const densityLookup = vi.hoisted(() => vi.fn());
 const pricingClient = vi.hoisted(() => ({ calculateRecipeCost: vi.fn() }));
 const storeLookup = vi.hoisted(() => vi.fn());
 
@@ -21,10 +22,14 @@ vi.mock('../../repositories/product_price.repo', () => ({
 vi.mock('../../repositories/ingredient_unit_conversion.repo', () => ({
   ingredientUnitConversionRepository: conversionRepository,
 }));
-vi.mock('../../repositories/ingredient_density.repo', () => ({
-  ingredientDensityRepository: densityRepository,
+vi.mock('../../repositories/unit.repo', () => ({ unitRepository }));
+vi.mock('../ingredient_density.service', () => ({
+  findEffectiveDensity: densityLookup,
 }));
-vi.mock('../pricing_service.client', () => pricingClient);
+vi.mock('../pricing_service.client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../pricing_service.client')>()),
+  calculateRecipeCost: pricingClient.calculateRecipeCost,
+}));
 vi.mock('../store_location.service', () => ({
   getStoreLocationByIdService: storeLookup,
 }));
@@ -39,6 +44,35 @@ const unit = {
   unitType: 'weight',
   conversionToBase: '1',
 };
+// The unit table, as the repository returns it.
+const allUnits = [
+  unit,
+  {
+    unitId: 2,
+    abbreviation: 'kg',
+    unitType: 'weight',
+    conversionToBase: '1000',
+  },
+  {
+    unitId: 3,
+    abbreviation: 'cup',
+    unitType: 'volume',
+    conversionToBase: '236.588',
+  },
+  {
+    unitId: 7,
+    abbreviation: 'lb',
+    unitType: 'weight',
+    conversionToBase: '453.59237',
+  },
+];
+const allPricingUnits = allUnits.map(
+  ({ unitId, unitType, conversionToBase }) => ({
+    unitId,
+    unitType,
+    conversionToBase,
+  }),
+);
 const line = {
   recipeIngredientId: '4001',
   recipeId,
@@ -97,6 +131,7 @@ const calculation = {
       priceRecordedAt: recordedAt.toISOString(),
       source: 'kroger',
       issue: null,
+      skippedProducts: [],
     },
   ],
 };
@@ -124,7 +159,8 @@ beforeEach(() => {
     ),
   );
   conversionRepository.find.mockResolvedValue([]);
-  densityRepository.findOneBy.mockResolvedValue(null);
+  unitRepository.find.mockResolvedValue(allUnits);
+  densityLookup.mockResolvedValue(null);
   pricingClient.calculateRecipeCost.mockResolvedValue(calculation);
   storeLookup.mockResolvedValue({ storeLocationId, retailerId: '4001' });
 });
@@ -150,6 +186,8 @@ describe('recipe pricing', () => {
           priceRecordedAt: recordedAt,
           cost: '2.00',
           issue: null,
+          skippedProducts: [],
+          densityNeeded: false,
         },
       ],
       knownSubtotal: '2.00',
@@ -184,6 +222,7 @@ describe('recipe pricing', () => {
           recipeIngredientId: line.recipeIngredientId,
           quantity: line.quantity,
           densityGramsPerMl: null,
+          refusePercent: '0',
           candidates: expect.arrayContaining([
             expect.objectContaining({
               productId: firstProduct.productId,
@@ -206,6 +245,11 @@ describe('recipe pricing', () => {
         }),
       ],
       4,
+      allPricingUnits,
+    );
+    expect(densityLookup).toHaveBeenCalledExactlyOnceWith(
+      userId,
+      line.ingredientId,
     );
   });
 
@@ -244,8 +288,9 @@ describe('recipe pricing', () => {
         conversionFactor: '240',
       },
     ]);
-    densityRepository.findOneBy.mockResolvedValue({
+    densityLookup.mockResolvedValue({
       densityGramsPerMl: '0.91',
+      refusePercent: '10.00',
     });
 
     const result = await getRecipePricingService(
@@ -264,6 +309,7 @@ describe('recipe pricing', () => {
             conversionToBase: '236.588',
           },
           densityGramsPerMl: '0.91',
+          refusePercent: '10.00',
           conversions: [
             {
               ingredientId: line.ingredientId,
@@ -275,6 +321,7 @@ describe('recipe pricing', () => {
         }),
       ],
       4,
+      allPricingUnits,
     );
   });
 
@@ -303,6 +350,7 @@ describe('recipe pricing', () => {
           priceRecordedAt: null,
           source: 'kroger',
           issue: 'missing_conversion',
+          skippedProducts: [],
         },
       ],
     });
@@ -317,7 +365,9 @@ describe('recipe pricing', () => {
       costPerServing: null,
       currencyCode: 'USD',
       isComplete: false,
-      lines: [{ cost: null, issue: 'missing_conversion' }],
+      lines: [
+        { cost: null, issue: 'missing_conversion', densityNeeded: false },
+      ],
     });
 
     productPriceRepository.find.mockResolvedValue([]);
@@ -338,6 +388,7 @@ describe('recipe pricing', () => {
           priceRecordedAt: null,
           source: null,
           issue: 'missing_price',
+          skippedProducts: [],
         },
       ],
     });
@@ -347,6 +398,64 @@ describe('recipe pricing', () => {
       storeLocationId,
     );
     expect(missingPrice.lines[0].issue).toBe('missing_price');
+  });
+
+  it('names the products left out of the comparison and what each is missing', async () => {
+    pricingClient.calculateRecipeCost.mockResolvedValueOnce({
+      ...calculation,
+      lines: [
+        {
+          ...calculation.lines[0],
+          skippedProducts: [
+            { productId: secondProduct.productId, missing: 'density' },
+          ],
+        },
+      ],
+    });
+
+    const result = await getRecipePricingService(
+      userId,
+      recipeId,
+      storeLocationId,
+    );
+
+    expect(result.lines[0]).toMatchObject({
+      cost: '2.00',
+      issue: null,
+      skippedProducts: [
+        {
+          productId: secondProduct.productId,
+          productName: 'One kilogram bag',
+          missing: 'density',
+        },
+      ],
+      densityNeeded: true,
+    });
+  });
+
+  it('does not ask for a density when a product needs an item weight instead', async () => {
+    pricingClient.calculateRecipeCost.mockResolvedValueOnce({
+      ...calculation,
+      lines: [
+        {
+          ...calculation.lines[0],
+          skippedProducts: [
+            { productId: secondProduct.productId, missing: 'item_weight' },
+          ],
+        },
+      ],
+    });
+
+    const result = await getRecipePricingService(
+      userId,
+      recipeId,
+      storeLocationId,
+    );
+
+    expect(result.lines[0]).toMatchObject({
+      skippedProducts: [{ missing: 'item_weight' }],
+      densityNeeded: false,
+    });
   });
 
   it('marks ingredients without linked products and returns only a known subtotal', async () => {
@@ -381,6 +490,7 @@ describe('recipe pricing', () => {
           priceRecordedAt: recordedAt.toISOString(),
           source: 'kroger',
           issue: null,
+          skippedProducts: [],
         },
         {
           recipeIngredientId: saltLine.recipeIngredientId,
@@ -392,6 +502,7 @@ describe('recipe pricing', () => {
           priceRecordedAt: null,
           source: null,
           issue: 'missing_product',
+          skippedProducts: [],
         },
       ],
     });

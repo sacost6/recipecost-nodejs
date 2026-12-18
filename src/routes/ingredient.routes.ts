@@ -10,10 +10,12 @@ import {
 } from '../controllers/ingredient.controller';
 import {
   deleteIngredientDensity,
+  getIngredientConversionCheck,
   getIngredientDensity,
   getIngredientDensitySuggestions,
   saveIngredientDensity,
   searchIngredientDensityFoods,
+  updateIngredientDensityRefuse,
 } from '../controllers/ingredient_density.controller';
 import {
   createIngredientSchema,
@@ -25,6 +27,7 @@ import {
   ingredientDensitySuggestionsSchema,
   saveIngredientDensitySchema,
   searchIngredientDensityFoodsSchema,
+  updateIngredientDensityRefuseSchema,
 } from '../schemas/ingredient_density.schema';
 
 export const ingredientRoutes = Router();
@@ -53,10 +56,20 @@ ingredientRoutes.put(
   validateRequest(saveIngredientDensitySchema),
   saveIngredientDensity,
 );
+ingredientRoutes.patch(
+  '/:ingredientId/density',
+  validateRequest(updateIngredientDensityRefuseSchema),
+  updateIngredientDensityRefuse,
+);
 ingredientRoutes.delete(
   '/:ingredientId/density',
   validateRequest(ingredientDensityParamsSchema),
   deleteIngredientDensity,
+);
+ingredientRoutes.get(
+  '/:ingredientId/conversion-check',
+  validateRequest(ingredientDensityParamsSchema),
+  getIngredientConversionCheck,
 );
 
 ingredientRoutes.post(

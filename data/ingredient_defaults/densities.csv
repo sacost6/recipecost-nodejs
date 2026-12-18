@@ -1,0 +1,55 @@
+ingredient,category,data_type,fdc_id,ndb_number,food_description,portion_id,portion_amount,portion_description,measure_unit,gram_weight,density_grams_per_ml,refuse_percent,refuse_description,as_purchased_grams_per_ml,note
+All-purpose flour,Baking Ingredients,SR Legacy,168894,20081,"Wheat flour, white, all-purpose, enriched, bleached",83944,1,cup,cup,125,0.528344,0,,0.528344,Spooned and levelled. Scooped flour is heavier.
+Baking soda,Baking Ingredients,SR Legacy,175040,18372,"Leavening agents, baking soda",95484,1,tsp,tsp,4.6,0.933267,0,,0.933267,
+Baking powder,Baking Ingredients,SR Legacy,172803,18369,"Leavening agents, baking powder, double-acting, sodium aluminum sulfate",91437,1,tsp,tsp,4.6,0.933267,0,,0.933267,
+Cocoa powder,Baking Ingredients,SR Legacy,169593,19165,"Cocoa, dry powder, unsweetened",85186,1,cup,cup,86,0.363501,0,,0.363501,Unsweetened.
+Cornstarch,Baking Ingredients,SR Legacy,169698,20027,Cornstarch,85370,1,cup,cup,128,0.541024,0,,0.541024,
+Vanilla extract,Baking Ingredients,SR Legacy,173471,02050,Vanilla extract,92605,1,cup,cup,208,0.879165,0,,0.879165,
+Granulated sugar,Sugar and Sweeteners,SR Legacy,169655,19335,"Sugars, granulated",85288,1,cup,cup,200,0.845351,0,,0.845351,
+Brown sugar,Sugar and Sweeteners,SR Legacy,168833,19334,"Sugars, brown",83855,1,cup packed,cup,220,0.929886,0,,0.929886,"Packed, as US recipes measure it. Unpacked is 145 g per cup."
+Powdered sugar,Sugar and Sweeteners,SR Legacy,169656,19336,"Sugars, powdered",85290,1,cup unsifted,cup,120,0.50721,0,,0.50721,Sifted is 100 g per cup.
+Honey,Sugar and Sweeteners,SR Legacy,169640,19296,Honey,85264,1,cup,cup,339,1.432869,0,,1.432869,
+Maple syrup,Sugar and Sweeteners,SR Legacy,169661,19353,"Syrups, maple",85305,1,cup,cup,315,1.331427,0,,1.331427,
+Whole milk,Dairy,SR Legacy,171265,01077,"Milk, whole, 3.25% milkfat, with added vitamin D",88314,1,cup,cup,244,1.031328,0,,1.031328,
+Heavy cream,Dairy,SR Legacy,170859,01053,"Cream, fluid, heavy whipping",87433,1,"cup, fluid (yields 2 cups whipped)",cup,238,1.005967,0,,1.005967,Unwhipped.
+Sour cream,Dairy,SR Legacy,171257,01056,"Cream, sour, cultured",88297,1,cup,cup,230,0.972153,0,,0.972153,
+Butter,Dairy,SR Legacy,173410,01001,"Butter, salted",92458,1,cup,cup,227,0.959473,0,,0.959473,Salted. Unsalted butter has the same portions.
+Cheddar cheese,Dairy,SR Legacy,173414,01009,"Cheese, cheddar (Includes foods for USDA's Food Distribution Program)",92469,1,"cup, shredded",cup,113,0.477623,0,,0.477623,Diced is 132 g per cup.
+Parmesan cheese,Dairy,SR Legacy,171247,01032,"Cheese, parmesan, grated",88261,1,cup,cup,100,0.422675,0,,0.422675,Grated.
+Olive oil,Oils and Fats,SR Legacy,171413,04053,"Oil, olive, salad or cooking",88668,1,cup,cup,216,0.912979,0,,0.912979,
+Canola oil,Oils and Fats,SR Legacy,172336,04582,"Oil, canola",90375,1,cup,cup,218,0.921432,0,,0.921432,
+Salt,Herbs and Spices,SR Legacy,173468,02047,"Salt, table",92596,1,cup,cup,292,1.234212,0,,1.234212,Table salt. Kosher salt is far lighter by volume and needs its own value.
+Ground cinnamon,Herbs and Spices,SR Legacy,171320,02010,"Spices, cinnamon, ground",88430,1,tbsp,tbsp,7.8,0.527499,0,,0.527499,
+Ground black pepper,Herbs and Spices,SR Legacy,170931,02030,"Spices, pepper, black",87561,1,"tbsp, ground",tbsp,6.9,0.466634,0,,0.466634,
+Paprika,Herbs and Spices,SR Legacy,171329,02028,"Spices, paprika",88448,1,tbsp,tbsp,6.8,0.459871,0,,0.459871,
+Dried basil,Herbs and Spices,SR Legacy,171317,02003,"Spices, basil, dried",88422,1,"tbsp, leaves",tbsp,2.1,0.142019,0,,0.142019,
+Fresh cilantro,Herbs and Spices,SR Legacy,169997,11165,"Coriander (cilantro) leaves, raw",85844,0.25,cup,cup,4,0.067628,15,"Roots, old and bruised leaves",0.079562,
+Fresh parsley,Herbs and Spices,SR Legacy,170416,11297,"Parsley, fresh",86607,1,cup chopped,cup,60,0.253605,5,Tough stems,0.266953,
+Rolled oats,Grains and Pasta,SR Legacy,173904,08120,"Cereals, oats, regular and quick, not fortified, dry",93454,1,cup,cup,81,0.342367,0,,0.342367,
+Long-grain white rice,Grains and Pasta,SR Legacy,168877,20044,"Rice, white, long-grain, regular, raw, enriched",83927,1,cup,cup,185,0.781949,0,,0.781949,Uncooked.
+Soy sauce,Sauces and Condiments,SR Legacy,174277,16123,Soy sauce made from soy and wheat (shoyu),94070,1,cup,cup,255,1.077822,0,,1.077822,
+Ketchup,Sauces and Condiments,SR Legacy,168556,11935,Catsup,83303,1,cup,cup,240,1.014421,0,,1.014421,
+Mayonnaise,Sauces and Condiments,SR Legacy,171009,04025,"Salad dressing, mayonnaise, regular",87759,1,cup,cup,220,0.929886,0,,0.929886,
+Yellow mustard,Sauces and Condiments,SR Legacy,172234,02046,"Mustard, prepared, yellow",90131,1,cup,cup,249,1.052461,0,,1.052461,
+Apple cider vinegar,Sauces and Condiments,SR Legacy,173469,02048,"Vinegar, cider",92599,1,cup,cup,239,1.010194,0,,1.010194,
+White vinegar,Sauces and Condiments,SR Legacy,172237,02053,"Vinegar, distilled",90137,1,cup,cup,238,1.005967,0,,1.005967,
+Peanut butter,Sauces and Condiments,SR Legacy,174266,16098,"Peanut butter, smooth style, with salt (Includes foods for USDA's Food Distribution Program)",94050,1,cup,cup,258,1.090502,0,,1.090502,Smooth.
+Chicken broth,Stocks and Broths,SR Legacy,174536,06194,"Soup, chicken broth, ready-to-serve",94531,1,cup,cup,249,1.052461,0,,1.052461,
+Almonds,Nuts and Seeds,SR Legacy,170567,12061,"Nuts, almonds",86863,1,"cup, whole",cup,143,0.604426,0,,0.604426,USDA's refuse is the shells. It's 0 here because almonds are sold shelled.
+Onion,Vegetables,SR Legacy,170000,11282,"Onions, raw",85855,1,"cup, chopped",cup,160,0.67628,10,"Stem ends, sprouts and defects",0.751423,
+Carrot,Vegetables,SR Legacy,170393,11124,"Carrots, raw",86555,1,cup chopped,cup,128,0.541024,11,"Crown, tops and scrapings",0.607893,
+Celery,Vegetables,SR Legacy,169988,11143,"Celery, raw",85824,1,cup chopped,cup,101,0.426902,11,Roots and trimmings,0.479665,
+Green bell pepper,Vegetables,SR Legacy,170427,11333,"Peppers, sweet, green, raw",86623,1,"cup, chopped",cup,149,0.629786,18,"Stem ends, seeds and core",0.768032,
+Tomato,Vegetables,SR Legacy,170457,11529,"Tomatoes, red, ripe, raw, year round average",86682,1,"cup, chopped or sliced",cup,180,0.760816,9,Core and stem ends,0.836061,
+Russet potato,Vegetables,SR Legacy,170027,11353,"Potatoes, russet, flesh and skin, raw (Includes foods for USDA's Food Distribution Program)",85921,0.5,"cup, diced",cup,75,0.634013,25,Parings and trimmings,0.845351,Refuse is kept because diced potato is usually peeled.
+White mushrooms,Vegetables,SR Legacy,169251,11260,"Mushrooms, white, raw",84526,1,"cup, pieces or slices",cup,70,0.295873,3,Trimmings,0.305023,
+Cabbage,Vegetables,SR Legacy,169975,11109,"Cabbage, raw",85791,1,"cup, chopped",cup,89,0.376181,20,Outer leaves and core,0.470226,
+Green onion,Vegetables,SR Legacy,170005,11291,"Onions, spring or scallions (includes tops and bulb), raw",85878,1,"cup, chopped",cup,100,0.422675,4,Rootlets,0.440287,
+Fresh ginger,Vegetables,SR Legacy,169231,11216,"Ginger root, raw",84482,1,tsp,tsp,2,0.405768,7,Scrapings,0.43631,
+Canned tomatoes,Vegetables,SR Legacy,170051,11531,"Tomatoes, red, ripe, canned, packed in tomato juice",85963,1,cup,cup,240,1.014421,0,,1.014421,Packed in tomato juice.
+Garlic,Vegetables,Survey (FNDDS),2709786,11215,"Garlic, raw",308261,1,1 teaspoon,tsp,5,1.014421,13,Knob and skin,1.166001,Minced. USDA's survey data and 85 jarred minced-garlic labels both give 5 g per teaspoon. SR Legacy's 136 g cup matches chopped garlic instead.
+Banana,Fruits,SR Legacy,173944,09040,"Bananas, raw",93511,1,"cup, mashed",cup,225,0.951019,36,Skin,1.485968,
+Apple,Fruits,SR Legacy,171688,09003,"Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",89190,1,"cup, quartered or chopped",cup,125,0.528344,10,Core and stem,0.587049,
+Strawberries,Fruits,SR Legacy,167762,09316,"Strawberries, raw",81921,1,"cup, sliced",cup,166,0.701641,6,Caps and stems,0.746427,
+Avocado,Fruits,SR Legacy,171706,09038,"Avocados, raw, California",89228,1,"cup, pureed",cup,230,0.972153,33,Seed and skin,1.450975,California (Hass).
+Lemon juice,Fruits,SR Legacy,167747,09152,"Lemon juice, raw",81887,1,cup,cup,244,1.031328,0,,1.031328,

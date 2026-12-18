@@ -25,9 +25,36 @@ const densitySuggestionsResponseSchema = z.object({
       measureUnit: z.string(),
       gramWeight: z.string(),
       densityGramsPerMl: z.string(),
+      // USDA's refuse (peel, core, seeds) for the food, from SR Legacy.
+      // Older pricing-service builds omit these fields.
+      ndbNumber: z.number().int().positive().nullable().default(null),
+      refusePercent: z.string().default('0'),
+      refuseDescription: z.string().nullable().default(null),
     }),
   ),
 });
+
+// What a unit pair is missing when it doesn't convert. density: a volume to
+// weight density; item_weight: the weight of one item; route: neither would
+// link the units.
+const conversionGapSchema = z.enum(['density', 'item_weight', 'route']);
+
+export type ConversionGap = z.infer<typeof conversionGapSchema>;
+
+const conversionCheckResponseSchema = z.object({
+  pairs: z.array(
+    z.object({
+      fromUnitId: z.number().int().positive(),
+      toUnitId: z.number().int().positive(),
+      route: z.enum(['standard', 'conversion', 'density']).nullable(),
+      missing: conversionGapSchema.nullable(),
+    }),
+  ),
+});
+
+export type ConversionCheckPair = z.infer<
+  typeof conversionCheckResponseSchema
+>['pairs'][number];
 
 const pricingResponseSchema = z.object({
   knownSubtotal: z.string(),
@@ -48,22 +75,70 @@ const pricingResponseSchema = z.object({
       issue: z
         .enum(['missing_product', 'missing_price', 'missing_conversion'])
         .nullable(),
+      // Priced products that couldn't be compared with this line, and what
+      // each is missing. Older pricing-service builds omit the list.
+      skippedProducts: z
+        .array(
+          z.object({
+            productId: z.string(),
+            missing: conversionGapSchema,
+          }),
+        )
+        .default([]),
     }),
   ),
+});
+
+export type PricingServiceUnit = {
+  unitId: number;
+  unitType: string;
+  conversionToBase: string;
+};
+
+export type PricingServiceConversion = {
+  ingredientId: string;
+  fromUnitId: number;
+  toUnitId: number;
+  conversionFactor: string;
+};
+
+export const toPricingServiceUnit = (unit: {
+  unitId: number;
+  unitType: string;
+  conversionToBase: string;
+}): PricingServiceUnit => ({
+  unitId: unit.unitId,
+  unitType: unit.unitType,
+  conversionToBase: unit.conversionToBase,
+});
+
+export const toPricingServiceConversion = (conversion: {
+  ingredientId: string;
+  fromUnitId: number;
+  toUnitId: number;
+  conversionFactor: string;
+}): PricingServiceConversion => ({
+  ingredientId: conversion.ingredientId,
+  fromUnitId: conversion.fromUnitId,
+  toUnitId: conversion.toUnitId,
+  conversionFactor: conversion.conversionFactor,
 });
 
 export type PricingServiceLineInput = {
   recipeIngredientId: string;
   ingredientId: string;
   quantity: string;
-  unit: { unitId: number; unitType: string; conversionToBase: string };
+  unit: PricingServiceUnit;
+  // Edible grams per millilitre, and the share of the purchased weight that is
+  // discarded. Pricing applies the refuse only when it converts by density.
   densityGramsPerMl: string | null;
+  refusePercent: string;
   candidates: {
     productId: string;
     productName: string;
     ingredientId: string;
     packageQuantity: string;
-    packageUnit: { unitId: number; unitType: string; conversionToBase: string };
+    packageUnit: PricingServiceUnit;
     price: {
       priceId: string;
       productId: string;
@@ -73,12 +148,16 @@ export type PricingServiceLineInput = {
       source: string;
     } | null;
   }[];
-  conversions: {
-    ingredientId: string;
-    fromUnitId: number;
-    toUnitId: number;
-    conversionFactor: string;
-  }[];
+  conversions: PricingServiceConversion[];
+};
+
+export type ConversionCheckInput = {
+  ingredientId: string;
+  units: PricingServiceUnit[];
+  pairs: { fromUnitId: number; toUnitId: number }[];
+  densityGramsPerMl: string | null;
+  refusePercent: string;
+  conversions: PricingServiceConversion[];
 };
 
 export type PricingServiceResponse = z.infer<typeof pricingResponseSchema>;
@@ -169,15 +248,37 @@ export const getUsdaDensitySuggestions = (
     fetcher,
   );
 
+/**
+ * Prices a recipe. units lists every unit, so conversions can pass through
+ * units no line or product uses (a cup to gram conversion pricing a product
+ * sold by the pound).
+ */
 export const calculateRecipeCost = (
   lines: PricingServiceLineInput[],
   servings: number,
+  units: PricingServiceUnit[],
   fetcher: typeof globalThis.fetch = globalThis.fetch,
 ) =>
   requestPricingService(
     '/v1/pricing/calculate',
     'recipe cost calculation',
     (value) => pricingResponseSchema.parse(value),
-    { method: 'POST', body: JSON.stringify({ lines, servings }) },
+    { method: 'POST', body: JSON.stringify({ lines, servings, units }) },
+    fetcher,
+  );
+
+/**
+ * Asks whether each unit pair converts for one ingredient, using the same
+ * rules as recipe costing but without a store or prices.
+ */
+export const checkConversions = (
+  input: ConversionCheckInput,
+  fetcher: typeof globalThis.fetch = globalThis.fetch,
+) =>
+  requestPricingService(
+    '/v1/pricing/conversion-check',
+    'conversion check',
+    (value) => conversionCheckResponseSchema.parse(value).pairs,
+    { method: 'POST', body: JSON.stringify(input) },
     fetcher,
   );

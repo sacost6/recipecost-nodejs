@@ -4,10 +4,14 @@ import { recipeRepository } from '../repositories/recipe.repo';
 import { ingredientProductRepository } from '../repositories/ingredient_product.repo';
 import { productPriceRepository } from '../repositories/product_price.repo';
 import { ingredientUnitConversionRepository } from '../repositories/ingredient_unit_conversion.repo';
-import { ingredientDensityRepository } from '../repositories/ingredient_density.repo';
+import { unitRepository } from '../repositories/unit.repo';
 import { getStoreLocationByIdService } from './store_location.service';
+import { findEffectiveDensity } from './ingredient_density.service';
 import {
   calculateRecipeCost,
+  toPricingServiceConversion,
+  toPricingServiceUnit,
+  type ConversionGap,
   type PricingServiceLineInput,
 } from './pricing_service.client';
 
@@ -23,6 +27,15 @@ export type RecipeCostLine = {
   priceRecordedAt: Date | null;
   cost: string | null;
   issue: 'missing_product' | 'missing_price' | 'missing_conversion' | null;
+  // Priced products left out of the comparison because this line's unit
+  // doesn't convert to theirs, and what each is missing.
+  skippedProducts: {
+    productId: string;
+    productName: string | null;
+    missing: ConversionGap;
+  }[];
+  // Some product was left out only for want of a density.
+  densityNeeded: boolean;
 };
 
 export const getRecipePricingService = async (
@@ -40,6 +53,8 @@ export const getRecipePricingService = async (
   const orderedLines = [...recipe.ingredients].sort(
     (a, b) => a.sortOrder - b.sortOrder,
   );
+  // Every unit, so conversions can pass through units no line or product uses.
+  const units = await unitRepository.find();
   const requestLines: PricingServiceLineInput[] = [];
   const lineDetails = new Map<
     string,
@@ -60,10 +75,7 @@ export const getRecipePricingService = async (
       ingredientUnitConversionRepository.find({
         where: { ingredientId: line.ingredientId },
       }),
-      ingredientDensityRepository.findOneBy({
-        userId,
-        ingredientId: line.ingredientId,
-      }),
+      findEffectiveDensity(userId, line.ingredientId),
     ]);
 
     const productNames = new Map<string, string>();
@@ -91,11 +103,7 @@ export const getRecipePricingService = async (
           productName: product.productName,
           ingredientId: product.ingredientId,
           packageQuantity: product.packageQuantity,
-          packageUnit: {
-            unitId: product.packageUnit.unitId,
-            unitType: product.packageUnit.unitType,
-            conversionToBase: product.packageUnit.conversionToBase,
-          },
+          packageUnit: toPricingServiceUnit(product.packageUnit),
           price: price
             ? {
                 priceId: price.priceId,
@@ -114,19 +122,11 @@ export const getRecipePricingService = async (
       recipeIngredientId: line.recipeIngredientId,
       ingredientId: line.ingredientId,
       quantity: line.quantity,
-      unit: {
-        unitId: line.unit.unitId,
-        unitType: line.unit.unitType,
-        conversionToBase: line.unit.conversionToBase,
-      },
+      unit: toPricingServiceUnit(line.unit),
       densityGramsPerMl: density?.densityGramsPerMl ?? null,
+      refusePercent: density?.refusePercent ?? '0',
       candidates: productCandidates,
-      conversions: conversions.map((conversion) => ({
-        ingredientId: conversion.ingredientId,
-        fromUnitId: conversion.fromUnitId,
-        toUnitId: conversion.toUnitId,
-        conversionFactor: conversion.conversionFactor,
-      })),
+      conversions: conversions.map(toPricingServiceConversion),
     });
 
     lineDetails.set(line.recipeIngredientId, {
@@ -137,7 +137,11 @@ export const getRecipePricingService = async (
     });
   }
 
-  const calculated = await calculateRecipeCost(requestLines, recipe.servings);
+  const calculated = await calculateRecipeCost(
+    requestLines,
+    recipe.servings,
+    units.map(toPricingServiceUnit),
+  );
   const calculatedLines = new Map(
     calculated.lines.map((line) => [line.recipeIngredientId, line]),
   );
@@ -174,6 +178,14 @@ export const getRecipePricingService = async (
         : null,
       cost: result?.cost ?? null,
       issue: result ? result.issue : 'missing_conversion',
+      skippedProducts: (result?.skippedProducts ?? []).map((product) => ({
+        productId: product.productId,
+        productName: details.productNames.get(product.productId) ?? null,
+        missing: product.missing,
+      })),
+      densityNeeded: (result?.skippedProducts ?? []).some(
+        (product) => product.missing === 'density',
+      ),
     };
   });
 

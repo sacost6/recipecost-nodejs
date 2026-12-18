@@ -6,11 +6,14 @@ import {
   getIngredientDensitySuggestionsService,
   saveIngredientDensityService,
   searchIngredientDensityFoodsService,
+  updateIngredientDensityRefuseService,
 } from '../services/ingredient_density.service';
+import { getIngredientConversionCheckService } from '../services/ingredient_conversion_check.service';
 import type {
   IngredientDensityParams,
   SaveIngredientDensityInput,
   SearchIngredientDensityFoodsInput,
+  UpdateIngredientDensityRefuseInput,
 } from '../schemas/ingredient_density.schema';
 
 export const getIngredientDensity = async (
@@ -62,6 +65,33 @@ export const saveIngredientDensity = async (
     req.body,
   );
   res.status(200).json({ status: 'success', data: density });
+};
+
+export const updateIngredientDensityRefuse = async (
+  req: Request<
+    IngredientDensityParams,
+    unknown,
+    UpdateIngredientDensityRefuseInput
+  >,
+  res: Response,
+) => {
+  const density = await updateIngredientDensityRefuseService(
+    requireUserId(req),
+    req.params.ingredientId,
+    req.body,
+  );
+  res.status(200).json({ status: 'success', data: density });
+};
+
+export const getIngredientConversionCheck = async (
+  req: Request<IngredientDensityParams>,
+  res: Response,
+) => {
+  const check = await getIngredientConversionCheckService(
+    requireUserId(req),
+    req.params.ingredientId,
+  );
+  res.status(200).json({ status: 'success', data: check });
 };
 
 export const deleteIngredientDensity = async (
