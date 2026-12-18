@@ -111,7 +111,7 @@ export const deleteStoreLocationService = async (
   });
   if (!location) throw notFound();
   const { productPriceRepository } =
-    await import('../repositories/product_price.repo');
+    await import('../repositories/product_price.repo.js');
   const priceCount = await productPriceRepository.count({
     where: { storeLocationId },
   });

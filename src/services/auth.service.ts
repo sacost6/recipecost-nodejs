@@ -87,7 +87,7 @@ export const updateDefaultStoreService = async (
 ) => {
   if (storeLocationId !== null) {
     const { storeLocationRepository } =
-      await import('../repositories/store_location.repo');
+      await import('../repositories/store_location.repo.js');
     const store = await storeLocationRepository.findOneBy({
       storeLocationId,
       userId,
